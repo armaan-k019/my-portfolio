@@ -85,26 +85,32 @@ void main() {
   // The breakup sweeps along the building from its near end, the same axis
   // the section cut travels, with each point's own jitter on top.
   float sweep = clamp((home.x - uX0) / uSpan, 0.0, 1.0);
-  float delay = sweep * 0.42 + aSeed.x * 0.22;
-  float t = smoothstep(delay, delay + 0.36, uProgress);
+  // Each point's window is wide and its motion grows with the square of
+  // its progress, so the first stretch of scroll barely loosens the lines
+  // and the effect builds the further down the page goes.
+  float delay = sweep * 0.25 + aSeed.x * 0.25;
+  float t = smoothstep(delay, 1.0, uProgress);
+  float k = t * t;
   vec3 q = home * 0.05 + vec3(0.0, t * 0.9, uTime * 0.035);
   vec3 c = curl(q);
   c /= 1.0 + 0.35 * length(c);
   // Drift up and away from the model's centre, like dust lifting off a cut face.
   vec3 out_ = normalize(vec3(home.x - uCenter.x, 0.0, home.z - uCenter.z) + 1e-4);
-  vec3 off = c * uAmp * 0.55 * t * (0.5 + aSeed.w)
-           + vec3(0.0, 1.0, 0.0) * uAmp * 0.3 * t * t * (0.3 + aSeed.y)
-           + out_ * uAmp * 0.25 * t * aSeed.y;
+  vec3 off = c * uAmp * 0.55 * k * (0.5 + aSeed.w)
+           + vec3(0.0, 1.0, 0.0) * uAmp * 0.3 * k * t * (0.3 + aSeed.y)
+           + out_ * uAmp * 0.25 * k * aSeed.y;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(home + off, 1.0);
-  gl_PointSize = uSize * (1.0 + t * 0.8 * aSeed.w);
+  gl_PointSize = uSize * (1.0 + k * 0.5 * aSeed.w);
   // The line drawing's depth grading: inked near bay, hairlines fading beyond,
   // and nothing in front of the cut.
   float past = home.x - uCut;
   float a = past < uNear ? 0.9 : mix(0.5, 0.22, clamp((past - uNear) / 45.0, 0.0, 1.0));
   a *= aSeed.z > 1.5 ? 0.45 : aSeed.z > 0.5 ? 0.7 : 1.0;
-  vAlpha = a * step(uCut, home.x) * (1.0 - 0.5 * t);
+  // Points fade as they travel, so the drawing thins away rather than
+  // ending as a full cloud.
+  vAlpha = a * step(uCut, home.x) * (1.0 - 0.9 * smoothstep(0.2, 1.0, t));
   // A few points warm toward the cut colour as they leave.
-  vWarm = t * step(0.82, aSeed.y);
+  vWarm = k * step(0.82, aSeed.y);
 }
 `;
 
@@ -172,7 +178,7 @@ export function makeParticles(m: Model, budget: number, ink: THREE.Color, warm: 
   const uniforms = {
     uProgress: { value: 0 }, uTime: { value: 0 }, uCut: { value: m.featured }, uNear: { value: near },
     uX0: { value: bx.min[0] }, uSpan: { value: Math.max(1, bx.max[0] - bx.min[0]) },
-    uAmp: { value: radius * 0.9 }, uSize: { value: 2 },
+    uAmp: { value: radius * 0.5 }, uSize: { value: 2 },
     uCenter: { value: new THREE.Vector3((bx.min[0] + bx.max[0]) / 2, (bx.min[1] + bx.max[1]) / 2, (bx.min[2] + bx.max[2]) / 2) },
     uInk: { value: ink }, uWarm: { value: warm }, uFade: { value: 0 },
   };
@@ -191,9 +197,9 @@ export function makeParticles(m: Model, budget: number, ink: THREE.Color, warm: 
       uniforms.uProgress.value = progress;
       uniforms.uTime.value = time;
       uniforms.uCut.value = cut;
-      // The dots fade in over the first sliver of scroll, while the lines
-      // fade out over them, so the hand over is invisible.
-      uniforms.uFade.value = THREE.MathUtils.smoothstep(progress, 0, 0.06);
+      // The dots fade in over the first stretch of scroll while the lines
+      // thin out slowly beneath them, so the drawing turns to dots gradually.
+      uniforms.uFade.value = THREE.MathUtils.smoothstep(progress, 0, 0.15);
       points.visible = progress > 0;
     },
     resize(pixelRatio) { uniforms.uSize.value = 1.7 * pixelRatio; },
@@ -202,4 +208,4 @@ export function makeParticles(m: Model, budget: number, ink: THREE.Color, warm: 
 }
 
 // How much of the line drawing is left at a given progress.
-export const linesLeft = (progress: number) => 1 - THREE.MathUtils.smoothstep(progress, 0.01, 0.12);
+export const linesLeft = (progress: number) => 1 - THREE.MathUtils.smoothstep(progress, 0.05, 0.6);

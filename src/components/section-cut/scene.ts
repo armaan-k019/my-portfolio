@@ -25,7 +25,7 @@ const IDLE_SPEED = 5;       // degrees of azimuth per second at full speed
 // fewer on touch so phones stay smooth.
 const POINTS_LIVE = 26000;
 const POINTS_TOUCH = 9000;
-const SCATTER_SPAN = 0.7;  // share of the canvas height scrolled to scatter fully
+const SCATTER_SPAN = 1;    // share of the canvas height scrolled to scatter fully
 
 // Named orthographic views as [azimuth, elevation] in degrees. Azimuth -90 is
 // the camera on the -X side looking along +X, so the elevation is the section
