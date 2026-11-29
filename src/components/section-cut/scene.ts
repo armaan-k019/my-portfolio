@@ -511,6 +511,9 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
   };
   if (particles) {
     window.addEventListener("scroll", onScroll, { passive: true });
+    // The start point also depends on the viewport height, which can change
+    // without the canvas resizing (a phone's URL bar collapsing).
+    window.addEventListener("resize", onScroll, { passive: true });
     // A page that loads already scrolled starts already scattered.
     progress = target = scrollTarget();
   }
@@ -532,6 +535,7 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
     host.removeEventListener("pointermove", onMove);
     host.removeEventListener("pointerleave", onLeave);
     window.removeEventListener("scroll", onScroll);
+    window.removeEventListener("resize", onScroll);
     particles?.dispose();
     geo.dispose(); siteGeo.dispose(); hatchGeo.dispose(); outline.geometry.dispose(); peopleGeo.dispose(); detailGeo.dispose();
     nearGeo.dispose(); peopleNear.geometry.dispose();
