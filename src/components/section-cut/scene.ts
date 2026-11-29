@@ -499,7 +499,9 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
     if (running()) request();
   }, { threshold: [0, 0.001] });
   const onVis = () => { if (running()) request(); };
-  const ro = new ResizeObserver(() => { resize(); request(); });
+  // A resize (a phone turning, the hero's height changing) moves where the
+  // breakup starts and ends, so the scroll progress is read again.
+  const ro = new ResizeObserver(() => { resize(); if (particles) target = scrollTarget(); request(); });
   io.observe(host);
   ro.observe(canvas);
   document.addEventListener("visibilitychange", onVis);

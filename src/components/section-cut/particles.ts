@@ -118,7 +118,7 @@ void main() {
   vec2 d = gl_PointCoord - 0.5;
   float r = dot(d, d);
   if (r > 0.25) discard;
-  gl_FragColor = vec4(mix(uInk, uWarm, vWarm), vAlpha * uFade * smoothstep(0.25, 0.12, r));
+  gl_FragColor = vec4(mix(uInk, uWarm, vWarm), vAlpha * uFade * (1.0 - smoothstep(0.12, 0.25, r)));
   #include <colorspace_fragment>
 }
 `;
