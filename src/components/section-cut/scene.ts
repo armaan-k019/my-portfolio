@@ -5,6 +5,7 @@ import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { bird, crossings, figure, type Model } from "./geometry";
+import { linesLeft, makeParticles } from "./particles";
 
 const NEAR_BAND = 8;        // metres behind the cut drawn in ink, the rest in hairline
 const HATCH = 0.16;         // poché hatch spacing in metres
@@ -20,6 +21,11 @@ const TRAIL_STEP = 2.5;     // metres the cut must move before it leaves a wake
 const IDLE_AFTER = 8000;    // ms without pointer movement before the model turns
 const IDLE_RAMP = 2500;     // ms over which the idle turn eases up to speed
 const IDLE_SPEED = 5;       // degrees of azimuth per second at full speed
+// The scroll breakup: points sampled from the drawing on a fine pointer,
+// fewer on touch so phones stay smooth.
+const POINTS_LIVE = 26000;
+const POINTS_TOUCH = 9000;
+const SCATTER_SPAN = 1;    // share of the canvas height scrolled to scatter fully
 
 // Named orthographic views as [azimuth, elevation] in degrees. Azimuth -90 is
 // the camera on the -X side looking along +X, so the elevation is the section
@@ -97,7 +103,9 @@ export function release(canvas: HTMLCanvasElement) {
   try { r.forceContextLoss(); } catch { /* already lost */ }
 }
 
-export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, readout: Readout, m: Model, onLost: () => void) {
+// scatter: the drawing comes apart into points as the hero scrolls away.
+// The caller leaves it off under reduced motion.
+export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, readout: Readout, m: Model, onLost: () => void, scatter = false) {
   let shared = renderers.get(canvas);
   if (!shared) {
     try {
@@ -129,6 +137,9 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
   const farStart = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
 
   const scene = new THREE.Scene();
+  // The line drawing, kept apart from the points so the breakup can fade it as one.
+  const drawing = new THREE.Group();
+  scene.add(drawing);
   const farEdge = { value: 0 };
   // Structure beyond the near bay: thin ink, fading with distance, always
   // stronger than the ground drawing beside it.
@@ -150,7 +161,7 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
   const outlineMat = own(new LineMaterial({ color: cut.color, linewidth: CUT_WIDTH, transparent: true, depthTest: false }));
   const outline = new LineSegments2(outlineGeo, outlineMat);
   site.renderOrder = 0; far.renderOrder = 1; near.renderOrder = 2; hatch.renderOrder = 3; outline.renderOrder = 4;
-  scene.add(site, far, near, hatch, outline);
+  drawing.add(site, far, near, hatch, outline);
 
   // People share the building's near and far materials and cutting planes,
   // so the cut reveals them exactly as it reveals the structure. Walkers and
@@ -166,7 +177,7 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
   const detailFar = new THREE.LineSegments(detailGeo, own(fadingMat({ color: ink.color, alpha: 0.2 }, [farStart], farEdge)));
   detailNear.frustumCulled = detailFar.frustumCulled = false;
   detailNear.renderOrder = 2; detailFar.renderOrder = 1;
-  scene.add(detailNear, detailFar);
+  drawing.add(detailNear, detailFar);
 
   const peopleGeo = new THREE.BufferGeometry();
   const peopleBuf = new Float32Array(((walkers.length + standing.length) * 8 + birds.length * 2) * 6);
@@ -175,7 +186,7 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
   const peopleFar = new THREE.LineSegments(peopleGeo, far.material);
   peopleNear.frustumCulled = peopleFar.frustumCulled = false;
   peopleNear.renderOrder = 2; peopleFar.renderOrder = 1;
-  scene.add(peopleNear, peopleFar);
+  drawing.add(peopleNear, peopleFar);
   const figs: number[] = [];
   function placePeople(t: number) {
     figs.length = 0;
@@ -241,7 +252,7 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
     obj.frustumCulled = false;
     obj.renderOrder = 3.5;
     obj.visible = false;
-    scene.add(obj);
+    drawing.add(obj);
     return { obj, mat, born: -Infinity };
   }) : [];
   let trailAt = NaN, trailNext = 0;
@@ -257,8 +268,36 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
     for (const t of trail) {
       const k = 1 - (now - t.born) / TRAIL_MS;
       t.obj.visible = k > 0;
-      t.mat.opacity = Math.max(0, k) * 0.55;
+      t.mat.opacity = Math.max(0, k) * 0.55 * left;
     }
+  }
+
+  // The breakup. Every line material keeps its own opacity and is scaled by
+  // how much of the drawing is left; the wake already scales its own.
+  const particles = scatter ? makeParticles(m, mode === "live" ? POINTS_LIVE : POINTS_TOUCH, ink.color, cut.color, NEAR_BAND) : null;
+  if (particles) scene.add(particles.points);
+  const wakeMats = new Set<THREE.Material>(trail.map((t) => t.mat));
+  const fadeable = scatter ? materials.filter((mt) => !wakeMats.has(mt)).map((mt) => ({ mt, base: mt.opacity })) : [];
+  for (const { mt } of fadeable) mt.transparent = true;
+  let left = 1, progress = 0, target = 0, settling = false;
+  // 0 while the canvas sits where it loads, 1 once SCATTER_SPAN of it has
+  // scrolled past. A canvas that loads low on the page (phones, where the
+  // drawing sits under the text) starts once its top reaches a quarter of
+  // the way down the viewport.
+  function scrollTarget() {
+    const r = canvas.getBoundingClientRect();
+    if (!r.height) return 0;
+    const start = Math.min(r.top + window.scrollY, window.innerHeight * 0.25);
+    // A short canvas (the phone's drawing is 85vw tall) still gets a
+    // scroll long enough to watch.
+    const span = Math.max(r.height, window.innerHeight * 0.6) * SCATTER_SPAN;
+    return Math.min(1, Math.max(0, (start - r.top) / span));
+  }
+  function setLeft(k: number) {
+    if (k === left) return;
+    left = k;
+    for (const { mt, base } of fadeable) mt.opacity = base * k;
+    drawing.visible = k > 0.001;
   }
 
   let station = NaN;
@@ -338,6 +377,7 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
     outlineMat.resolution.set(w, h);
     nearMat.resolution.set(w, h);
     for (const t of trail) t.mat.resolution.set(w, h);
+    particles?.resize(renderer.getPixelRatio());
   }
 
   function render() { renderer.render(scene, camera); }
@@ -404,6 +444,14 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
     // Once the pointer leaves the hero the cut stays where it was left.
     if (pointer && client) setCut(stationUnder(client.x, client.y, pointer.x));
     else if (!pointer) setCut(m.featured);
+    if (particles) {
+      // Ease toward the scroll position so a flick reads as a gust, not a jump.
+      progress += (target - progress) * (1 - Math.exp(-10 * dt));
+      if (Math.abs(target - progress) < 1e-3) progress = target;
+      settling = progress !== target;
+      particles.update(progress, mode === "live" ? now / 1000 : 0, station);
+      setLeft(linesLeft(progress));
+    }
     fadeWake(now);
     if (walkers.length || birds.length) placePeople(now / 1000);
     render();
@@ -429,7 +477,9 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
   // only render on request.
   let raf = 0, visible = true, lost = false;
   const running = () => mode === "live" && visible && !lost && document.visibilityState === "visible";
-  function tick() { raf = 0; if (lost) return; frame(); if (running()) raf = requestAnimationFrame(tick); }
+  // A breakup still easing toward the scroll position keeps the loop going
+  // in every mode until it settles.
+  function tick() { raf = 0; if (lost) return; frame(); if (running() || settling) raf = requestAnimationFrame(tick); }
   function request() { if (!raf && !lost) raf = requestAnimationFrame(tick); }
 
   // A lost context: stop drawing at once and hand back to the component,
@@ -449,10 +499,24 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
     if (running()) request();
   }, { threshold: [0, 0.001] });
   const onVis = () => { if (running()) request(); };
-  const ro = new ResizeObserver(() => { resize(); request(); });
+  // A resize (a phone turning, the hero's height changing) moves where the
+  // breakup starts and ends, so the scroll progress is read again.
+  const ro = new ResizeObserver(() => { resize(); if (particles) target = scrollTarget(); request(); });
   io.observe(host);
   ro.observe(canvas);
   document.addEventListener("visibilitychange", onVis);
+  const onScroll = () => {
+    const next = scrollTarget();
+    if (next !== target) { target = next; request(); }
+  };
+  if (particles) {
+    window.addEventListener("scroll", onScroll, { passive: true });
+    // The start point also depends on the viewport height, which can change
+    // without the canvas resizing (a phone's URL bar collapsing).
+    window.addEventListener("resize", onScroll, { passive: true });
+    // A page that loads already scrolled starts already scattered.
+    progress = target = scrollTarget();
+  }
   if (mode !== "static") {
     host.addEventListener("pointermove", onMove);
     host.addEventListener("pointerleave", onLeave);
@@ -470,6 +534,9 @@ export function mount(canvas: HTMLCanvasElement, host: HTMLElement, mode: Mode, 
     canvas.removeEventListener("webglcontextlost", onContextLost);
     host.removeEventListener("pointermove", onMove);
     host.removeEventListener("pointerleave", onLeave);
+    window.removeEventListener("scroll", onScroll);
+    window.removeEventListener("resize", onScroll);
+    particles?.dispose();
     geo.dispose(); siteGeo.dispose(); hatchGeo.dispose(); outline.geometry.dispose(); peopleGeo.dispose(); detailGeo.dispose();
     nearGeo.dispose(); peopleNear.geometry.dispose();
     for (const t of trail) t.obj.geometry.dispose();
