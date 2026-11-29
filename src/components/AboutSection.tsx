@@ -28,7 +28,7 @@ export default function AboutSection() {
           </div>
         </div>
       </div>
-      <SectionCut />
+      <SectionCut breakup />
     </section>
   );
 }

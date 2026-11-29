@@ -21,7 +21,10 @@ const hints = (mode: Mode) => HINT[mode].filter(([key]) => SWITCHES || key !== "
 // structure, sectioned by the pointer. three and each
 // composition load on demand so the rest of the site never pays for them; if
 // WebGL is missing, nothing renders and the hero stands as plain text.
-export default function SectionCut() {
+// `breakup` lets the drawing come apart into points as the hero scrolls away
+// (the home hero only; the chooser tile does not scroll). Reduced motion
+// turns it off whatever the pointer.
+export default function SectionCut({ breakup = false }: { breakup?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cutRef = useRef<HTMLSpanElement>(null);
   const viewRef = useRef<HTMLSpanElement>(null);
@@ -34,6 +37,7 @@ export default function SectionCut() {
   // cut under the pointer but drops every autonomous movement. Re-read when
   // either preference changes while the page is open.
   const [mode, setMode] = useState<Mode | null>(null);
+  const [reduced, setReduced] = useState(false);
   // Bumped when the WebGL context is lost: the canvas is keyed on it, so the
   // drawing starts over on a fresh canvas and context. A context that keeps
   // being lost gives up and leaves the hero as plain text.
@@ -41,7 +45,10 @@ export default function SectionCut() {
 
   useEffect(() => {
     const fine = matchMedia("(pointer: fine)"), reduce = matchMedia("(prefers-reduced-motion: reduce)");
-    const pick = () => setMode(!fine.matches ? "static" : reduce.matches ? "reduced" : "live");
+    const pick = () => {
+      setMode(!fine.matches ? "static" : reduce.matches ? "reduced" : "live");
+      setReduced(reduce.matches);
+    };
     pick();
     setIndex(0);
     fine.addEventListener("change", pick);
@@ -65,12 +72,12 @@ export default function SectionCut() {
         dispose = mount(canvas, host, mode, { cut, view }, m, () => {
           if (generation >= 2) setFailed(true);
           else setGeneration(generation + 1);
-        });
+        }, breakup && !reduced);
         if (!dispose) setFailed(true);
       })
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; dispose?.(); };
-  }, [index, mode, generation]);
+  }, [index, mode, generation, breakup, reduced]);
 
   // The renderer lives as long as its canvas: across compositions and modes,
   // released when the canvas is replaced, the hero gives up, or it unmounts. Declared after
