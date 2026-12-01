@@ -1,15 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { DEMO_GATE_COOKIE, gatedSlugFor, isUnlocked } from "@/lib/demo-gate";
+import { gatedSlugFor, isUnlockedFor } from "@/lib/demo-gate";
 
 // Blocks the private company demos (pages and their API routes) unless the
-// visitor has unlocked them with the demo password on /demos. See
-// src/lib/demo-gate.ts.
+// visitor has unlocked that demo on /demos with its company's name (or the
+// master DEMOS_PASSWORD). See src/lib/demo-gate.ts.
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const slug = gatedSlugFor(pathname);
   if (!slug) return NextResponse.next();
 
-  if (await isUnlocked(request.cookies.get(DEMO_GATE_COOKIE)?.value)) {
+  if (await isUnlockedFor(slug, request.cookies)) {
     return NextResponse.next();
   }
 

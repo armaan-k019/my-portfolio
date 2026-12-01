@@ -1,11 +1,11 @@
-// Company demos kept off the public /demos grid. They sit behind the demo
-// password (DEMOS_PASSWORD): src/proxy.ts blocks their pages and API routes
-// without the unlock cookie, and /api/demos/unlock returns this list only to
-// a visitor who has it. Import this file from server code only, so the list
+// Company demos kept off the public /demos grid. Each opens with its company's
+// name as the access code (src/lib/demo-gate.ts). src/proxy.ts blocks their
+// pages and API routes without the unlock cookie, and /api/demos/unlock
+// returns only the cards a visitor has unlocked. Import this file from server code only, so the list
 // never ships in a client bundle.
 //
 // A slug added here must also be added to GATED_DEMO_SLUGS in
-// src/lib/demo-gate.ts and to the matcher in src/proxy.ts.
+// src/lib/demo-gate.ts (with its COMPANY_CODES entry) and to the matcher in src/proxy.ts.
 import type { DemoCard } from "./demos";
 
 export const privateDemoCards: DemoCard[] = [
