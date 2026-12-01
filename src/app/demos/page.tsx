@@ -16,8 +16,9 @@ const fadeUp = {
 // ─── Password section ────────────────────────────────────────────────────────
 
 // The private company demos are gated server side (src/proxy.ts). The card
-// list comes from /api/demos/unlock only after the demo password is accepted.
-async function unlockWith(password: string): Promise<DemoCard[] | null> {
+// list comes from /api/demos/unlock only after a code is accepted. Each demo's
+// code is its company's name; DEMOS_PASSWORD, if set, opens all of them.
+async function unlockWith(password: string): Promise<{ cards: DemoCard[]; opened: string | null } | null> {
   try {
     const res = await fetch("/api/demos/unlock", {
       method: "POST",
@@ -25,8 +26,8 @@ async function unlockWith(password: string): Promise<DemoCard[] | null> {
       body: JSON.stringify({ password }),
     });
     if (!res.ok) return null;
-    const data: { cards?: DemoCard[] } = await res.json();
-    return data.cards ?? [];
+    const data: { cards?: DemoCard[]; opened?: string | null } = await res.json();
+    return { cards: data.cards ?? [], opened: data.opened ?? null };
   } catch {
     return null;
   }
@@ -64,14 +65,13 @@ function PrivateSection({
     }
 
     setChecking(true);
-    const cards = await unlockWith(trimmed);
+    const result = await unlockWith(trimmed);
     setChecking(false);
-    if (cards) {
+    if (result) {
       setCode("");
-      onUnlocked(cards);
-      if (lockedSlug && cards.some((c) => c.slug === lockedSlug)) {
-        router.push(`/demos/${lockedSlug}`);
-      }
+      onUnlocked(result.cards);
+      const target = result.opened ?? (lockedSlug && result.cards.some((c) => c.slug === lockedSlug) ? lockedSlug : null);
+      if (target) router.push(`/demos/${target}`);
       return;
     }
 
@@ -83,7 +83,7 @@ function PrivateSection({
   return (
     <div className="mt-16 pt-10 border-t border-tan/30">
       {lockedSlug && (
-        <p className="text-xs text-brown-light mb-3">That demo is password protected. Enter the code to open it.</p>
+        <p className="text-xs text-brown-light mb-3">That demo is password protected. Enter its access code to open it.</p>
       )}
       <p className="text-xs font-medium text-brown-light mb-4">Have an access code?</p>
       <form onSubmit={handleSubmit} className={`flex gap-2 max-w-xs ${shaking ? "animate-[shake_0.4s_ease]" : ""}`}>
