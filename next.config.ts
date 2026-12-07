@@ -13,11 +13,10 @@ const nextConfig: NextConfig = {
         destination: "/projects/datum",
         permanent: true,
       },
-      // The live lab replaces the old snapshot page at /lab. Temporary, so the
-      // destination can move to lab.armaankazi.com later.
+      // The live lab replaces the old snapshot page at /lab.
       {
         source: "/lab",
-        destination: "https://kazi-lab.vercel.app",
+        destination: "https://lab.armaankazi.com",
         permanent: false,
       },
     ];

@@ -1,7 +1,6 @@
 // The four sites the chooser at / links to. Website, Portfolio, and Workflow
 // (the read-only ark-console snapshot at /setup) live in this app. Lab is the
-// live corvid deploy (kazi_lab repo); switch it to lab.armaankazi.com once that
-// domain resolves.
+// live corvid deploy (kazi_lab repo) at lab.armaankazi.com.
 // While a site is being built, its tile is not a link: clicking it says so.
 export interface Site {
   index: string;
@@ -37,8 +36,8 @@ export const sites: Site[] = [
     index: "03",
     name: "Lab",
     blurb: "corvid, a multi-agent research lab over a corpus of academic papers.",
-    href: "https://kazi-lab.vercel.app",
-    note: "kazi-lab.vercel.app",
+    href: "https://lab.armaankazi.com",
+    note: "lab.armaankazi.com",
     external: true,
     building: false,
   },
