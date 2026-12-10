@@ -449,7 +449,7 @@ export default function AcousticFormPage() {
         </aside>
 
         {/* Center - Three.js canvas */}
-        <main className="flex-1 min-w-0 min-h-0 rounded-xl overflow-hidden border border-tan/30 shadow-sm">
+        <div className="flex-1 min-w-0 min-h-0 rounded-xl overflow-hidden border border-tan/30 shadow-sm">
           <ThreeCanvas
             roomShape={roomShape}
             sourcePositions={sourcePositions}
@@ -461,7 +461,7 @@ export default function AcousticFormPage() {
             vizMode={vizMode}
             structureData={structureData}
           />
-        </main>
+        </div>
 
         {/* Right - materials + sources + receivers + metrics */}
         <aside className="w-72 flex-shrink-0 overflow-y-auto min-h-0 flex flex-col gap-3 pb-4">

@@ -193,7 +193,7 @@ export default function EdisonPage() {
           </div>
         </header>
 
-        <main className="max-w-5xl mx-auto px-6 py-8">
+        <div className="max-w-5xl mx-auto px-6 py-8">
           <Link href="/demos" className="text-xs mb-6 inline-block hover:opacity-70" style={{ color: C.muted }}>
             &#8592; Back to Demos
           </Link>
@@ -302,7 +302,7 @@ export default function EdisonPage() {
               )}
             </section>
           </div>
-        </main>
+        </div>
 
         <footer className="border-t px-6 py-6 text-center mt-8" style={{ borderColor: C.cardBorder }}>
           <p className="text-xs" style={{ color: C.dim }}>
