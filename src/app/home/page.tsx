@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import WorkSection from "@/components/WorkSection";
 import AboutSection from "@/components/AboutSection";
 import ProjectsSection from "@/components/ProjectsSection";
@@ -6,6 +7,12 @@ import NodeField from "@/components/NodeField";
 import ResearchSection from "@/components/ResearchSection";
 import { projects } from "../../../content/projects";
 import { getResearchEntries } from "@/lib/mdx";
+
+export const metadata: Metadata = {
+  title: "Armaan Kazi",
+  description:
+    "CS student at Georgia Tech. Experience, projects, research, and contact.",
+};
 
 export default function Home() {
   const allProjects = projects;

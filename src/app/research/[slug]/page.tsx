@@ -7,10 +7,18 @@ export function generateStaticParams() {
   return getResearchEntries().map((e) => ({ slug: e.slug }));
 }
 
+// A search-result-length description from the abstract.
+function summarize(text: string, max = 200): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const entry = getResearchEntry(slug);
-  return { title: entry ? `${entry.title} | Armaan Kazi` : "Not Found" };
+  return entry
+    ? { title: `${entry.title} | Armaan Kazi`, description: summarize(entry.abstract) }
+    : { title: "Not Found" };
 }
 
 export default async function ResearchPage({ params }: { params: Promise<{ slug: string }> }) {

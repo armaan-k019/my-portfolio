@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import fs from "fs";
 import path from "path";
 import SketchbookGrid, { type SketchbookEntry } from "@/components/SketchbookGrid";
+
+export const metadata: Metadata = {
+  title: "About | Armaan Kazi",
+  description:
+    "More about Armaan Kazi: sketchbook pages and favorite things.",
+};
 
 // Sketchbook pages are image files dropped into public/sketchbook/, shown in
 // filename order (page-01.jpg, page-02.jpg, ...). An empty folder shows "Coming soon".

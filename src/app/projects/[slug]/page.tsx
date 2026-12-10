@@ -9,7 +9,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const project = projects.find((p) => p.slug === slug);
-  return { title: project ? `${project.title} | Armaan Kazi` : "Not Found" };
+  return project ? { title: `${project.title} | Armaan Kazi`, description: project.blurb } : { title: "Not Found" };
 }
 
 export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
