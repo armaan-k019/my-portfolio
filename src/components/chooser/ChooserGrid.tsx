@@ -62,9 +62,12 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
         {tiles.map((t, i) => (
           <motion.section
             key={t.site.index}
-            initial={reduce ? false : { opacity: 0, y: 24, scale: 0.97 }}
+            // Same initial state on server and client (useReducedMotion is null
+            // during SSR), so hydration matches; reduced motion jumps straight to
+            // the end state instead of skipping the initial one.
+            initial={{ opacity: 0, y: 24, scale: 0.97 }}
             animate={{ opacity: active === null || active === i ? 1 : 0.45, y: 0, scale: active === i ? 1.02 : 1 }}
-            transition={{ duration: active === null ? 0.9 : 0.4, delay: active === null && !reduce ? 0.15 + i * 0.12 : 0, ease: [0.16, 1, 0.3, 1] }}
+            transition={reduce ? { duration: 0 } : { duration: active === null ? 0.9 : 0.4, delay: active === null ? 0.15 + i * 0.12 : 0, ease: [0.16, 1, 0.3, 1] }}
             onMouseEnter={() => setActive(i)}
             onFocus={() => setActive(i)}
             className={`group relative overflow-hidden w-[var(--s)] h-[var(--s)] ring-1 ring-white/10 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)] ${t.surface}`}

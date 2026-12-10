@@ -16,6 +16,9 @@ const WALLS = [
 const GRID = Array.from({ length: 13 }, (_, i) => 20 + i * 25);
 
 export default function DraftingSheet() {
+  // Initial states below are the same on server and client so hydration
+  // matches (useReducedMotion is null during SSR); reduced motion only makes
+  // the transitions instant.
   const reduce = useReducedMotion();
   return (
     <svg aria-hidden viewBox="0 0 320 250" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 w-full h-full p-[12%] pb-[30%]">
@@ -33,16 +36,16 @@ export default function DraftingSheet() {
           fill="none"
           stroke="#2C3E50"
           strokeWidth={i === 0 ? 2.2 : 1.2}
-          initial={reduce ? false : { pathLength: 0 }}
+          initial={{ pathLength: 0 }}
           animate={{ pathLength: 1 }}
-          transition={{ duration: 1.6, delay: 0.3 + i * 0.35, ease: [0.16, 1, 0.3, 1] }}
+          transition={reduce ? { duration: 0 } : { duration: 1.6, delay: 0.3 + i * 0.35, ease: [0.16, 1, 0.3, 1] }}
         />
       ))}
       <motion.circle
         cx="230" cy="90" r="18" fill="none" stroke="#B8862A" strokeDasharray="3 3"
-        initial={reduce ? false : { opacity: 0 }}
+        initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 2.6, duration: 0.8 }}
+        transition={reduce ? { duration: 0 } : { delay: 2.6, duration: 0.8 }}
       />
       <g fontFamily="var(--font-mono)" fontSize="6" fill="#2C3E50" letterSpacing="0.6">
         <rect x="236" y="212" width="76" height="30" fill="none" stroke="#2C3E50" strokeOpacity="0.5" />
