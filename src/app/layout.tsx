@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Amiri, Fraunces, IBM_Plex_Mono } from "next/font/google";
+import { Inter, Fraunces, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next";
 import Navbar from "@/components/Navbar";
@@ -10,12 +10,9 @@ import PlainType from "@/components/PlainType";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
-});
-
-const amiri = Amiri({
-  subsets: ["arabic"],
-  weight: ["400", "700"],
-  variable: "--font-amiri",
+  // The Website section sets everything in Helvetica (PlainType), so most
+  // pages never use this face. Not preloaded; it loads where it is used.
+  preload: false,
 });
 
 // Editorial display serif for headings. Optical sizing on, weights we use.
@@ -31,15 +28,23 @@ const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
   variable: "--font-plex-mono",
+  // The Website section sets everything in Helvetica (PlainType), so most
+  // pages never use this face. Not preloaded; it loads where it is used.
+  preload: false,
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://armaankazi.com"),
   title: "Armaan Kazi | Portfolio",
   description: "CS student at Georgia Tech. I build things and write about them.",
-  icons: {
-    icon: '/logos/ak-logo.png',
-    apple: '/logos/ak-logo.png',
+  // No og title or description here: link previews fall back to each page's
+  // own <title> and description. The image comes from opengraph-image.tsx.
+  openGraph: {
+    type: "website",
+    siteName: "Armaan Kazi",
+    locale: "en_US",
   },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
@@ -48,12 +53,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${amiri.variable} ${fraunces.variable} ${plexMono.variable} antialiased`}>
+    <html lang="en" className={`${inter.variable} ${fraunces.variable} ${plexMono.variable} antialiased`}>
       <body className="min-h-screen flex flex-col font-sans relative">
         <PlainType />
+        {/* Hidden until a keyboard user tabs to it. */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded focus:bg-paper focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md"
+        >
+          Skip to content
+        </a>
         <div className="relative z-10 flex flex-col min-h-screen">
           <Navbar />
-          <main className="flex-1 pt-16">
+          <main id="main" tabIndex={-1} className="flex-1 pt-16 outline-none">
             {children}
           </main>
           <Footer />

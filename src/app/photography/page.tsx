@@ -142,9 +142,10 @@ function PhotoCard({ photo, onClick }: { photo: Photo; onClick: () => void }) {
       {/* Inner div owns the frame, clip, and loading background.
           No fixed aspect-ratio here: the Image's natural height drives the layout. */}
       <div className="card overflow-hidden">
+        {/* Empty alt: the button already says what the photo is. */}
         <Image
           src={photo.src}
-          alt={photo.location}
+          alt=""
           width={photo.w}
           height={photo.h}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"

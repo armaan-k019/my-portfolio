@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CSS_VAR_COLORS } from "@/components/ThemeToggle";
 import CompanyThemeStyle from "@/components/CompanyThemeStyle";
 import CommonsDemo from "./CommonsDemo";
+
+export const metadata: Metadata = {
+  title: "The Commons: cold email when personalization is free | Clay demo | Armaan Kazi",
+  description:
+    "An agent-based simulation of 1,200 prospects and 48 sellers. Set the price of looking personal and the price of knowing whom to write to, and watch where the channel holds and where it fails.",
+};
 
 const COMPANY_THEME_CSS = `
 .company-theme {

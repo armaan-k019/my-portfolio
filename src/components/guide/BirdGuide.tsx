@@ -127,9 +127,26 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
   const busyRef = useRef(false); // a quip or a question is in progress
   busyRef.current = quip !== null || pending || birdState !== "idle";
 
+  // The birds wait until the page has loaded and the main thread is idle, so
+  // Three.js never competes with the page's own first paint.
   useEffect(() => {
-    setHidden(readHidden());
-    setSize(window.matchMedia("(max-width: 640px)").matches ? BIRD_SIZE_MOBILE_PX : BIRD_SIZE_PX);
+    let idle = 0;
+    let timer = 0;
+    const show = () => {
+      setHidden(readHidden());
+      setSize(window.matchMedia("(max-width: 640px)").matches ? BIRD_SIZE_MOBILE_PX : BIRD_SIZE_PX);
+    };
+    const schedule = () => {
+      if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(show, { timeout: 2500 });
+      else timer = window.setTimeout(show, 600);
+    };
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
+    return () => {
+      window.removeEventListener("load", schedule);
+      if (idle) window.cancelIdleCallback(idle);
+      window.clearTimeout(timer);
+    };
   }, []);
 
   // Occasional quips, never the same one twice in a row. The first one of a
@@ -446,7 +463,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
           onClick={hide}
           aria-label="Hide the birds"
           title="Hide the birds"
-          className="pointer-events-auto absolute right-1 top-1 z-10 flex h-3 w-3 items-center justify-center rounded-full font-mono text-[9px] leading-none text-[#4A6B4A] opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+          className="pointer-events-auto absolute -right-0.5 -top-0.5 z-10 flex h-6 w-6 items-center justify-center rounded-full font-mono text-[9px] leading-none text-[#4A6B4A] opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100"
         >
           &times;
         </button>
