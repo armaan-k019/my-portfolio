@@ -72,7 +72,7 @@ const RESULTS: { card: string; result: string; verdict: string }[] = [
 
 export default function OptionsConsistencyPage() {
   return (
-    <main className="mx-auto w-full max-w-5xl px-6 pb-24 pt-28 sm:px-10">
+    <div className="mx-auto w-full max-w-5xl px-6 pb-24 pt-28 sm:px-10">
       <Link
         href="/home#projects"
         className="text-sm text-terracotta hover:text-terracotta-dark transition-colors mb-8 inline-block"
@@ -155,6 +155,6 @@ export default function OptionsConsistencyPage() {
         </ol>
         <p className="meta mt-3 opacity-70">Simulated results, for illustration only.</p>
       </section>
-    </main>
+    </div>
   );
 }

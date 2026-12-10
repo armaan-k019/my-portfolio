@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import SiteSheetApp from "./SiteSheetApp";
 
 export const metadata: Metadata = {
-  title: "Datum",
+  title: "Datum | Armaan Kazi",
   description:
     "Enter an address and get an architectural site analysis sheet built from verified public data, exportable as layered vector SVG.",
 };
 
 export default function DatumPage() {
   return (
-    <main className="mx-auto w-full max-w-[1400px] px-6 pb-24 pt-28 sm:px-10">
+    <div className="mx-auto w-full max-w-[1400px] px-6 pb-24 pt-28 sm:px-10">
       <header className="max-w-3xl">
         <p className="eyebrow">Tool, site analysis</p>
         <h1 className="font-display display-lg mt-4 text-[var(--color-ink)]">
@@ -47,6 +47,6 @@ export default function DatumPage() {
       <div className="mt-14">
         <SiteSheetApp />
       </div>
-    </main>
+    </div>
   );
 }

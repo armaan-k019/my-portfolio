@@ -231,7 +231,7 @@ export default function MayoDentalLayout({ children }: { children: React.ReactNo
   return (
     <div className="min-h-screen bg-white flex flex-col font-sans">
       <SiteHeader />
-      <main className="flex-1">{children}</main>
+      <div className="flex-1">{children}</div>
       <SiteFooter />
     </div>
   );
