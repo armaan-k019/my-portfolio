@@ -142,7 +142,7 @@ function DemoGrid({ cards }: { cards: DemoCard[] }) {
                   demo.slug === "rho" ? "ring-1 ring-terracotta/45" : ""
                 }`}
               >
-                <h3 className="font-display text-lg font-semibold text-ink mb-1">{demo.company}</h3>
+                <h2 className="font-display text-lg font-semibold text-ink mb-1">{demo.company}</h2>
                 <p className="text-[13px] text-brown-light leading-relaxed">{demo.headline}</p>
                 {demo.slug === "rho" && <p className="meta mt-3">This Demo Worked!</p>}
               </div>
