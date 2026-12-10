@@ -170,8 +170,19 @@ body {
   to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 
+/* Page entrance (src/app/template.tsx). Fill mode is backwards only, so the
+   wrapper ends with no transform and fixed children stay viewport-fixed. */
+@keyframes page-rise {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.page-rise {
+  animation: page-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .page-rise { animation: none; }
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
 
