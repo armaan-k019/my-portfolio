@@ -39,6 +39,9 @@ const columns = [
   { title: "Awards", entries: workEntries.filter((e) => e.type === "award") },
 ].filter((col) => col.entries.length > 0);
 
+// Still going, by its own dates. These get a thin green outline.
+const isCurrent = (entry: WorkEntry) => /present|ongoing/i.test(entry.dates);
+
 // Static class names so Tailwind generates them.
 const lgCols: Record<number, string> = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4 lg:gap-x-8" };
 
@@ -55,12 +58,13 @@ export default function WorkSection() {
             <ul className="divide-y divide-line">
               {col.entries.map((entry) => {
                 const roles = steps(entry.role);
+                const current = isCurrent(entry);
                 return (
-                  <li key={entry.name} className="reveal">
+                  <li key={entry.name} className={`reveal ${current ? "py-1.5" : ""}`}>
                     <button
                       onClick={() => setSelected(entry)}
                       aria-haspopup="dialog"
-                      className="group grid w-full grid-cols-[1fr_auto] items-baseline gap-x-3 -mx-2 px-2 py-4 text-left cursor-pointer transition-colors hover:bg-terracotta/5 focus-visible:bg-terracotta/5"
+                      className={`group grid w-full grid-cols-[1fr_auto] items-baseline gap-x-3 -mx-2 px-2 text-left cursor-pointer transition-colors hover:bg-terracotta/5 focus-visible:bg-terracotta/5 ${current ? "py-2.5 ring-1 ring-terracotta/45" : "py-4"}`}
                     >
                       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                         <span className="font-display text-lg font-semibold text-ink group-hover:text-terracotta group-focus-visible:text-terracotta row-title">
