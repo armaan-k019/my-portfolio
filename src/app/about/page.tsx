@@ -25,37 +25,31 @@ const favColumns = [
   {
     label: "Watches",
     labelColor: "text-sage",
-    dotColor: "bg-sage",
     items: ["Ted Lasso", "Demolition", "Chhichhore"],
   },
   {
     label: "Reads",
     labelColor: "text-darkblue",
-    dotColor: "bg-darkblue",
     items: ["The Catcher in the Rye", "Crime and Punishment", "A Canticle for Leibowitz"],
   },
   {
     label: "Listens",
     labelColor: "text-terracotta",
-    dotColor: "bg-terracotta",
     items: ["End of Summer by Tame Impala", "Runaway by Kanye West", "Eyes Without a Face by Billy Idol"],
   },
   {
     label: "Sports Teams",
     labelColor: "text-darkblue",
-    dotColor: "bg-darkblue",
     items: ["Baltimore Ravens", "Washington Wizards", "Brighton & Hove Albion"],
   },
   {
     label: "Favorite Architects",
     labelColor: "text-sage",
-    dotColor: "bg-sage",
     items: ["Louis Kahn", "Tadao Ando", "Peter Zumthor"],
   },
   {
     label: "Destinations",
     labelColor: "text-terracotta",
-    dotColor: "bg-terracotta",
     items: ["Mumbai", "Iceland", "Amsterdam"],
   },
 ];

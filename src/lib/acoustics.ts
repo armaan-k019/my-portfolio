@@ -190,22 +190,6 @@ export function detectSurfaceGroups(vertices: Vector3D[], faces: Face[]): Surfac
   return groups;
 }
 
-/** Approximate SPL at a receiver point (simplified free-field model + early reflections). */
-export function computeReceiverSPL(
-  source: Vector3D,
-  receiver: Vector3D,
-  earlyReflectionCount: number,
-): number {
-  const dx = receiver.x - source.x;
-  const dy = receiver.y - source.y;
-  const dz = receiver.z - source.z;
-  const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.1;
-  // Reference SPL 94 dB at 1m, -6dB per distance doubling, +early reflections boost
-  const directSPL = 94 - 20 * Math.log10(dist);
-  const reflectionBoost = 10 * Math.log10(1 + earlyReflectionCount * 0.05);
-  return Math.max(0, directSPL + reflectionBoost);
-}
-
 export function castSoundRays(
   source: Vector3D,
   roomShape: RoomShape,
