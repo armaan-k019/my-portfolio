@@ -15,6 +15,19 @@ export const FULL_NAMES: Record<BirdId, string> = { thought: "Huginn", memory: "
 const T = BIRD_NAMES.thought;
 const M = BIRD_NAMES.memory;
 
+// The spider on the skills web at /setup, named the way they are: a short name
+// on the label, the full one when it introduces itself. The same rule holds,
+// the name is a nod and nobody explains it.
+export const SPIDER_NAME = "Nansi";
+export const SPIDER_FULL_NAME = "Anansi";
+export const SPIDER_LINES = [
+  `I'm ${SPIDER_FULL_NAME}, ${SPIDER_NAME} for short. Pick a drop and I'll walk there.`,
+  "Every thread here has a story. I keep all of them.",
+  "Eight legs, no shoes. The dew is very refreshing.",
+  `${T} and ${M} get a whole corner. I get a web. I did the math, I won.`,
+  "Go on, pull one. I built it to take it.",
+];
+
 export interface Quip {
   text: string;
   // Who says it. Left out, the memory bird usually takes it.

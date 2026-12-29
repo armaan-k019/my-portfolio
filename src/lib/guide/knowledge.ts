@@ -2,6 +2,7 @@ import { projects } from "../../../content/projects";
 import { workEntries } from "../../../content/work";
 import { sites } from "../../../content/sites";
 import { getBlogPosts, getResearchEntries } from "@/lib/mdx";
+import { SPIDER_FULL_NAME, SPIDER_NAME } from "@/lib/guide/quips";
 
 // Everything the site guide is allowed to know, assembled from the same
 // content modules the pages render. The guide answers only from this text, so
@@ -36,6 +37,7 @@ const PAGE_LINKS: GuideLink[] = [
 const GUIDE_SELF = [
   "The guide is two small robot ravens, Huginn and Muninn (Huey and Muni for short): a purple one with glasses who does the thinking and answers, and a green one with a feather crest who remembers everything and heckles him.",
   "They started as the scheduler bot in Armaan's research lab, a multi-agent research lab over academic papers. Each is drawn procedurally in Three.js (no model files): a big rounded head on a small body like a glossy vinyl toy, mainly purple for one and mainly green for the other, with a pale tummy and bright feather tips, dot eyes, a beak over a smile, stubby feathered wings, a tail, three-toed feet, an antenna or a feather crest, and glasses on the purple one, animated with squash and stretch.",
+  `They have a cousin on the Workflow page (/setup): ${SPIDER_FULL_NAME}, ${SPIDER_NAME} for short, a small orange toy spider made in the same style, with a pale tummy, bright toes, and a cowlick, who lives on the skills web and walks along the references to whichever skill a visitor picks.`,
   "Their answers come from Claude on the server, given only the content of this website.",
 ].join(" ");
 
