@@ -2,79 +2,53 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { buildBird, HEAD_Y } from "./birdModel";
 
 // The guide's mood, driven by the chat: idle between turns, thinking while a
 // question is in flight, success when an answer lands, error when it fails.
 export type GuideBirdState = "idle" | "thinking" | "loading" | "success" | "error";
 
-// Palette, copied from the kazi lab design tokens so the bird is the same
-// bird on every site.
-const BOT = {
-  bodyGreen: "#2E9968",
-  belly: "#FAF8F3",
-  beak: 0x8a6b42,
-  feetTint: 0.78,
-  eye: 0x1c1d1a,
-  cheek: 0xd9a08f,
-  rimColor: 0xeafff2, // faint green-white rim
-  rimIntensity: 1.35, // raise if the silhouette melts into bright regions
-} as const;
-
 // ---------------------------------------------------------------------------
-// GuideBird3D: ported from the kazi lab scheduler bot
-// (kazi_lab apps/web/components/scheduler/scheduler-bot.tsx). Rendering and
-// animation are unchanged; only the state type, the palette import, and the
-// labels differ. A plush penguin-blob robot, green and white, rounded
-// everywhere, zero hard edges. Procedural (no model files). The body top IS
-// the head (single blob silhouette); a large white front panel is the
-// face-and-belly; flippers, feet, an antenna nub, and a soft ground shadow
-// complete the character. Every motion uses squash and stretch with cubic
-// easing; states crossfade, never cut.
-//
-// The /bot-test page is the tuning cockpit: it feeds the `tuning` prop live.
-// Final aesthetic calls belong to the human, by eye.
+// GuideBird3D: the animation half of the guide birds. birdModel.ts builds the
+// figure; this file mounts it, lights it, and moves it. The motion began as the
+// kazi lab scheduler bot (kazi_lab apps/web/components/scheduler/
+// scheduler-bot.tsx). Every motion uses squash and stretch with cubic easing;
+// states crossfade, never cut.
 // ---------------------------------------------------------------------------
 
-// TUNING SURFACE: the values the human adjusts by eye on /bot-test.
 export type BotProfileName = "calm" | "curious" | "playful" | "focused";
 
 export type BotTuning = {
-  bodyColor: string; // base body hex; flippers, antenna, crest, and feet derive from it
-  bellyCoverage: number; // 0.4..0.8; fraction of the front the white panel covers
+  bodyColor: string; // the deeper of the two tones
+  lightColor: string; // the paler one
   eyeSize: number; // 0.7..1.4 multiplier; bigger = cuter up to a point
-  eyeHeight: number; // -0.15..0.25 vertical offset; LOW eyes read cute, high reads alien
   bounceAmplitude: number; // 0.5..1.5 multiplier on loading/success vertical travel
   breathingSpeed: number; // 0.5..2 multiplier on the idle breath rate
-  faceStyle: "beak" | "mouth"; // penguin beak nub vs curved-line mouth
-  materialStyle: "soft" | "toon"; // plush-vinyl physical vs 3-step toon
-  cheeks: boolean; // faint blush spots
   profile: BotProfileName; // personality preset (coefficient set, no new art)
   waddle: boolean; // idle locomotion on/off
   waddleRollDeg: number; // side-to-side body roll per step; raise = drunker sailor
   waddleSpeed: number; // step rate multiplier; raise = busier walk
   anticFrequency: number; // antic rate multiplier; raise = more of a ham
   wanderRadius: number; // how far from center it wanders (world units)
+  headTilt: number; // resting head tilt in radians; positive leans to the viewer's left
   headgear: "antenna" | "crest"; // antenna nub vs a three-feather tuft
   glasses: boolean; // round wire glasses over the eyes
   build: number; // 0.9..1.15; above 1 = taller and slimmer, below = squatter
 };
 
 export const BOT_DEFAULTS: BotTuning = {
-  bodyColor: BOT.bodyGreen, // THE living green from the design tokens
-  bellyCoverage: 0.62,
+  bodyColor: "#2E9968",
+  lightColor: "#B8ECCD",
   eyeSize: 1.0,
-  eyeHeight: 0.0,
   bounceAmplitude: 1.0,
   breathingSpeed: 1.0,
-  faceStyle: "beak",
-  materialStyle: "soft",
-  cheeks: true,
   profile: "curious",
   waddle: true,
   waddleRollDeg: 8,
   waddleSpeed: 1.0,
   anticFrequency: 1.0,
   wanderRadius: 0.7,
+  headTilt: 0,
   headgear: "antenna",
   glasses: false,
   build: 1,
@@ -148,7 +122,7 @@ export const PROFILES: Record<BotProfileName, BotProfile> = {
 // snap the coefficients to "focused" (the picker still owns idle).
 const PROFILE_FOLLOWS_LAB_STATE = true;
 
-// The imperative surface /bot-test uses to fire antics on demand.
+// The imperative surface the guide uses to fire antics on demand.
 export type BotApi = { fireAntic(name: string): void; antics: string[] };
 
 // ---------------------------------------------------------------------------
@@ -156,45 +130,9 @@ export type BotApi = { fireAntic(name: string): void; antics: string[] };
 // ---------------------------------------------------------------------------
 const BOT_SIZE_PX = 120;
 const PIXEL_RATIO_CAP = 2;
+const HEADROOM = 0.3; // extra canvas above the bird, as a fraction of its size, so a jump is never cut off
 
-// Silhouette. RX/RY set the egg proportions (RY/RX ~1.25 = plush penguin).
-const BODY_RX = 0.78; // body half-width; raise = rounder, squatter
-const BODY_RY = 0.98; // body half-height; raise = taller egg
-const BODY_RZ_SCALE = 0.95; // front-back flatten; lower = flatter plush
-const BODY_BOTTOM_BULGE = 0.16; // extra width in the bottom third; raise = more weighted
-const BODY_SIT = 0.86; // where the bottom flattens (fraction of RY); lower = flatter seat
-const LATHE_SEGMENTS = 48; // radial smoothness; raise if any facet shows
-
-// Palette.
-const BELLY_WHITE = BOT.belly; // paper white from the design tokens
-const EYE_COLOR = BOT.eye; // the palette ink
-const EYE_HIGHLIGHT = 0xffffff;
-const BEAK_COLOR = BOT.beak; // the palette warm neutral
-const MOUTH_COLOR = 0x2a3034; // curved-line mouth (FACE_STYLE "mouth")
-const CHEEK_COLOR = BOT.cheek; // faint blush, warmed to sit in the palette
-const CHEEK_OPACITY = 0.28; // sprite peak alpha; the soft texture makes it read ~0.05
-const FEET_TINT = BOT.feetTint; // feet darken the body green by this factor
-const ANTENNA_TINT = 0.8; // antenna and crest darken the body color by this factor
-const GLASSES_COLOR = 0x2a2723; // wire frames, a touch warmer than the eyes
 const SHADOW_OPACITY = 0.26; // ground contact shadow; raise = heavier grounding
-
-// Face layout (relative to the body; eyeHeight tuning shifts on top of this).
-const EYE_BASE_Y = 0.06; // resting eye height; low-set reads cute
-const EYE_SPACING = 0.30; // half distance between eye centers; wide-set reads friendly
-const EYE_Z = 0.63; // how far forward the face sits
-const EYE_W = 0.30; // eye width, ~19 percent of body width at defaults
-const EYE_H = 0.36; // eye height; taller than wide reads plush
-const EYE_RADIUS = 0.13; // rounded-rect corner radius; raise = closer to oval
-const HIGHLIGHT_R = 0.045; // specular dot radius
-const BEAK_Y_OFFSET = -0.24; // beak sits this far below the eyes
-const CHEEK_Y_OFFSET = -0.16;
-const CHEEK_X = 0.47;
-const CHEEK_SCALE = 0.24;
-
-// Material.
-const SOFT_ROUGHNESS = 0.45;
-const SOFT_CLEARCOAT = 0.75;
-const SOFT_CLEARCOAT_ROUGHNESS = 0.32;
 
 // Animation timing (seconds unless noted). Everything eased, nothing linear.
 const BREATH_PERIOD_S = 3.2; // idle breath cycle
@@ -215,7 +153,8 @@ const SUCCESS_JUMP = 0.34; // jump height (x bounceAmplitude)
 const ERROR_DEFLATE = 0.92; // scale-Y hold during error (8 percent down)
 const ERROR_BOB_S = 2.2; // slow sad bob period
 const HOVER_SCALE = 1.08;
-const GAZE_RANGE = 0.05; // pupil-less design: whole eyes shift subtly toward cursor
+const GAZE_RANGE = 0.03; // the dot eyes shift this far toward the cursor
+const HEAD_TILT_RAD = 0.07; // idle head tilt, about 4 degrees either way
 
 // Waddle locomotion (idle only). Real weight-shift: roll into the planted
 // side, alternating foot lifts, a small bob, squash on each plant.
@@ -267,7 +206,9 @@ type AnticPose = {
   rotY?: number;
   rotZ?: number;
   squashDelta?: number; // added to the squash target (volume-preserved)
-  flipL?: number; // added to the flipper targets
+  headTilt?: number; // added to the head's own tilt and nod
+  headNod?: number;
+  flipL?: number; // added to the wing targets; positive lifts away from the body
   flipR?: number;
   eyesClosed?: number; // 0..1
   gazeFollow?: number; // 0..1 extra cursor-follow weight
@@ -285,7 +226,7 @@ const ANTICS: AnticDef[] = [
     pose: (p) => ({
       squashDelta: -0.06 * win(p, 0, 0.22) + 0.14 * win(p, 0.22, 0.75),
       flipL: 1.5 * win(p, 0.25, 0.75),
-      flipR: -1.5 * win(p, 0.25, 0.75),
+      flipR: 1.5 * win(p, 0.25, 0.75),
       eyesClosed: win(p, 0.3, 0.72),
       rotX: -0.08 * win(p, 0.25, 0.75), // chin up into the yawn
     }),
@@ -326,7 +267,7 @@ const ANTICS: AnticDef[] = [
       rotZ: (r > 0.5 ? 1 : -1) * (-0.34 * win(p, 0.05, 0.32) + 0.12 * win(p, 0.45, 0.7)),
       y: -0.05 * win(p, 0.1, 0.32),
       flipL: 0.9 * Math.sin(p * 40) * win(p, 0.08, 0.45),
-      flipR: -0.9 * Math.sin(p * 40 + 1.3) * win(p, 0.08, 0.45),
+      flipR: 0.9 * Math.sin(p * 40 + 1.3) * win(p, 0.08, 0.45),
     }),
   },
   {
@@ -352,8 +293,8 @@ const ANTICS: AnticDef[] = [
     weight: 0.9,
     pose: (p) => ({
       squashDelta: -0.16 * plateau(p, 0.06, 0.22, 0.72, 0.92),
-      flipL: -0.25 * plateau(p, 0.06, 0.22, 0.72, 0.92),
-      flipR: 0.25 * plateau(p, 0.06, 0.22, 0.72, 0.92),
+      flipL: 0.5 * plateau(p, 0.06, 0.22, 0.72, 0.92),
+      flipR: 0.5 * plateau(p, 0.06, 0.22, 0.72, 0.92),
     }),
   },
   {
@@ -362,7 +303,7 @@ const ANTICS: AnticDef[] = [
     weight: 0.9,
     pose: (p) => ({
       flipL: 1.1 * Math.sin(p * 52) * win(p, 0.08, 0.62),
-      flipR: -1.1 * Math.sin(p * 52) * win(p, 0.08, 0.62),
+      flipR: 1.1 * Math.sin(p * 52) * win(p, 0.08, 0.62),
       y: 0.1 * win(p, 0.22, 0.68),
       squashDelta: -0.08 * win(p, 0.68, 0.82),
     }),
@@ -389,18 +330,19 @@ const ANTICS: AnticDef[] = [
       squashDelta: 0.1 * win(p, 0.3, 0.85),
       rotX: -0.06 * win(p, 0.3, 0.85),
       flipL: 0.5 * win(p, 0.35, 0.85),
-      flipR: -0.5 * win(p, 0.35, 0.85),
+      flipR: 0.5 * win(p, 0.35, 0.85),
     }),
   },
   {
     name: "notice_wave",
     duration: 2.4,
-    weight: 1.1,
+    weight: 3, // the friendliest one, so it comes up most
     pose: (p) => ({
       // Notices the user: turns toward the cursor (gazeFollow drives the
-      // turn), then one small friendly wave with the right flipper.
+      // turn), then one small friendly wave with the right wing.
       gazeFollow: plateau(p, 0.05, 0.2, 0.85, 0.98),
-      flipR: -(1.9 + 0.5 * Math.sin(p * 26)) * plateau(p, 0.28, 0.4, 0.7, 0.88),
+      flipR: (1.4 + 0.3 * Math.sin(p * 30)) * plateau(p, 0.28, 0.4, 0.7, 0.88),
+      headTilt: 0.12 * plateau(p, 0.22, 0.4, 0.7, 0.9),
       rotZ: -0.04 * plateau(p, 0.28, 0.4, 0.7, 0.88),
     }),
   },
@@ -412,8 +354,8 @@ const ANTICS: AnticDef[] = [
       // Trips, lies there a beat, pops back up and shakes it off.
       rotX: 0.95 * plateau(p, 0.08, 0.2, 0.5, 0.62),
       y: -0.06 * plateau(p, 0.08, 0.2, 0.5, 0.62),
-      flipL: 1.6 * win(p, 0.06, 0.24),
-      flipR: -1.6 * win(p, 0.06, 0.24),
+      flipL: 1.4 * win(p, 0.06, 0.24),
+      flipR: 1.4 * win(p, 0.06, 0.24),
       eyesClosed: plateau(p, 0.18, 0.22, 0.5, 0.58),
       rotY: 0.3 * Math.sin((p - 0.66) * 60) * win(p, 0.66, 0.9),
       squashDelta: -0.1 * win(p, 0.55, 0.68),
@@ -429,7 +371,7 @@ const ANTICS: AnticDef[] = [
       y: 0.22 * win(p, 0.2, 0.84),
       rotZ: p >= 0.25 && p < 0.78 ? Math.PI * 2 * easeInOutCubic((p - 0.25) / 0.53) : p >= 0.78 ? Math.PI * 2 : 0,
       flipL: 1.2 * win(p, 0.2, 0.8),
-      flipR: -1.2 * win(p, 0.2, 0.8),
+      flipR: 1.2 * win(p, 0.2, 0.8),
     }),
   },
   {
@@ -445,7 +387,7 @@ const ANTICS: AnticDef[] = [
         footL: 0.06 * Math.max(0, step) * slide,
         footR: 0.06 * Math.max(0, -step) * slide,
         rotX: -0.08 * slide,
-        flipR: -0.6 * slide,
+        flipR: 0.6 * slide,
       };
     },
   },
@@ -481,128 +423,24 @@ function makeSoftTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-// Egg-blob body: lathe of a hand-tuned profile. Wider bottom third, softly
-// flattened seat, smooth everywhere.
-function makeBodyGeometry(): THREE.LatheGeometry {
-  const pts: THREE.Vector2[] = [];
-  const N = 44;
-  for (let i = 0; i <= N; i++) {
-    const t = i / N; // 0 top pole, 1 bottom pole
-    const ang = t * Math.PI;
-    let r = Math.sin(ang);
-    let y = Math.cos(ang);
-    r *= 1 + BODY_BOTTOM_BULGE * Math.pow(Math.max(0, t - 0.42) / 0.58, 1.6);
-    if (y < -BODY_SIT) y = -BODY_SIT + (y + BODY_SIT) * 0.25; // soft seat
-    pts.push(new THREE.Vector2(Math.max(r * BODY_RX, 1e-4), y * BODY_RY));
-  }
-  const geo = new THREE.LatheGeometry(pts, LATHE_SEGMENTS);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// Paint the belly: white front panel over green, blended by front-facing
-// amount and an elliptical mask, so the boundary is soft (no decal seam).
-function paintBody(geo: THREE.BufferGeometry, greenHex: string, bellyCoverage: number): void {
-  const posA = geo.getAttribute("position") as THREE.BufferAttribute;
-  let colA = geo.getAttribute("color") as THREE.BufferAttribute | undefined;
-  if (!colA) {
-    colA = new THREE.BufferAttribute(new Float32Array(posA.count * 3), 3);
-    geo.setAttribute("color", colA);
-  }
-  const green = new THREE.Color(greenHex);
-  const white = new THREE.Color(BELLY_WHITE);
-  const c = new THREE.Color();
-  const bellyW = BODY_RX * (0.45 + 0.55 * bellyCoverage);
-  const bellyH = BODY_RY * (0.5 + 0.6 * bellyCoverage);
-  const bellyCenterY = -0.08 * BODY_RY; // panel reaches up over the face, down over the belly
-  for (let i = 0; i < posA.count; i++) {
-    const x = posA.getX(i);
-    const y = posA.getY(i);
-    const z = posA.getZ(i);
-    const front = smoothstep(0.02, 0.42, z / BODY_RX);
-    const d = Math.hypot(x / bellyW, (y - bellyCenterY) / bellyH);
-    const mask = 1 - smoothstep(0.82, 1.06, d);
-    c.copy(green).lerp(white, front * mask);
-    colA.setXYZ(i, c.r, c.g, c.b);
-  }
-  colA.needsUpdate = true;
-}
-
-// Rounded-rect eye shape (large, plush).
-function makeEyeGeometry(): THREE.ShapeGeometry {
-  const w = EYE_W / 2;
-  const h = EYE_H / 2;
-  const r = EYE_RADIUS;
-  const s = new THREE.Shape();
-  s.moveTo(-w + r, -h);
-  s.lineTo(w - r, -h);
-  s.quadraticCurveTo(w, -h, w, -h + r);
-  s.lineTo(w, h - r);
-  s.quadraticCurveTo(w, h, w - r, h);
-  s.lineTo(-w + r, h);
-  s.quadraticCurveTo(-w, h, -w, h - r);
-  s.lineTo(-w, -h + r);
-  s.quadraticCurveTo(-w, -h, -w + r, -h);
-  return new THREE.ShapeGeometry(s, 10);
-}
-
-// Closed-happy eye arc (an upside-down U), used for loading and success.
-function makeHappyArcGeometry(): THREE.TubeGeometry {
-  const w = EYE_W * 0.52;
-  const curve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-w, -0.03, 0),
-    new THREE.Vector3(0, 0.13, 0),
-    new THREE.Vector3(w, -0.03, 0),
+// The same bird as a flat drawing, for browsers without WebGL.
+function FlatBird({ deep, light }: { deep: string; light: string }) {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 h-full w-full">
+      <path d="M31 72 L15 66 L17 77 Z" fill={deep} stroke={deep} strokeWidth="5" strokeLinejoin="round" />
+      <path d="M41 88h5M54 88h5" stroke="#D4A96A" strokeWidth="7" strokeLinecap="round" />
+      <path d="M50 58H42Q33 60 33 74Q34 86 50 86Z" fill={light} />
+      <path d="M50 58H58Q67 60 67 74Q66 86 50 86Z" fill={deep} />
+      <path d="M34 65L29 76" stroke={light} strokeWidth="9" strokeLinecap="round" />
+      <path d="M66 65L76 55" stroke={deep} strokeWidth="9" strokeLinecap="round" />
+      <rect x="23" y="18" width="54" height="44" rx="21" fill={light} />
+      <path d="M42 18Q23 19 23 40Q23 62 45 62H57Q56 52 50 46Q47 32 42 18Z" fill={deep} />
+      <circle cx="40" cy="42" r="2.9" fill="#1C1D1A" />
+      <circle cx="60" cy="42" r="2.9" fill="#1C1D1A" />
+      <path d="M45.5 45.5H54.5L50 50.5Z" fill="#D4A96A" stroke="#D4A96A" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M46 53.5Q50 56.5 54 53.5" fill="none" stroke="#1C1D1A" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
   );
-  return new THREE.TubeGeometry(curve, 12, 0.032, 8, false);
-}
-
-// Curved-line mouth (FACE_STYLE "mouth").
-function makeMouthGeometry(): THREE.TubeGeometry {
-  const curve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-0.11, 0.02, 0),
-    new THREE.Vector3(0, -0.06, 0),
-    new THREE.Vector3(0.11, 0.02, 0),
-  );
-  return new THREE.TubeGeometry(curve, 12, 0.024, 8, false);
-}
-
-// 3-step gradient map for the toon material.
-function makeToonGradient(): THREE.DataTexture {
-  const data = new Uint8Array([90, 170, 255]);
-  const tex = new THREE.DataTexture(data, 3, 1, THREE.RedFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-type BodyMaterialPair = { body: THREE.Material; solid: (hex: number | string) => THREE.Material };
-
-function makeMaterials(style: BotTuning["materialStyle"], gradient: THREE.DataTexture): BodyMaterialPair {
-  if (style === "toon") {
-    return {
-      body: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradient }),
-      solid: (hex) => new THREE.MeshToonMaterial({ color: new THREE.Color(hex as string), gradientMap: gradient }),
-    };
-  }
-  return {
-    body: new THREE.MeshPhysicalMaterial({
-      vertexColors: true,
-      roughness: SOFT_ROUGHNESS,
-      metalness: 0,
-      clearcoat: SOFT_CLEARCOAT,
-      clearcoatRoughness: SOFT_CLEARCOAT_ROUGHNESS,
-    }),
-    solid: (hex) =>
-      new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(hex as string),
-        roughness: SOFT_ROUGHNESS,
-        metalness: 0,
-        clearcoat: SOFT_CLEARCOAT,
-        clearcoatRoughness: SOFT_CLEARCOAT_ROUGHNESS,
-      }),
-  };
 }
 
 export function GuideBird3D({
@@ -618,14 +456,13 @@ export function GuideBird3D({
   size?: number;
   title?: string;
   tuning?: Partial<BotTuning>;
-  // /bot-test uses this to fire antics on demand by name.
+  // Lets the guide fire antics on demand by name.
   registerApi?: (api: BotApi | null) => void;
 }) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef<GuideBirdState>(state);
   const stateEnteredAtRef = useRef<number>(0);
   const tuningRef = useRef<BotTuning>({ ...BOT_DEFAULTS, ...tuning });
-  const applyTuningRef = useRef<((t: BotTuning) => void) | null>(null);
   const [noWebGL, setNoWebGL] = useState(false);
 
   useEffect(() => {
@@ -635,10 +472,8 @@ export function GuideBird3D({
     }
   }, [state]);
 
-  // Live tuning: merged over defaults, applied in place (no scene rebuild).
   useEffect(() => {
     tuningRef.current = { ...BOT_DEFAULTS, ...tuning };
-    applyTuningRef.current?.(tuningRef.current);
   }, [tuning]);
 
   useEffect(() => {
@@ -662,28 +497,29 @@ export function GuideBird3D({
       setNoWebGL(true);
       return;
     }
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    // Neutral keeps the toy's colors as picked; filmic curves gray them out.
+    renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, PIXEL_RATIO_CAP));
-    renderer.setSize(size, size);
+    // The canvas is taller than the bird's box and overflows upward. The box
+    // keeps its size and takes the clicks.
+    const room = Math.round(size * HEADROOM);
+    camera.setViewOffset(size, size, 0, -room, size, size + room);
+    renderer.setSize(size, size + room);
+    renderer.domElement.style.position = "absolute";
+    renderer.domElement.style.bottom = "0";
+    renderer.domElement.style.pointerEvents = "none";
     mount.appendChild(renderer.domElement);
 
-    // The bot's own light rig: warm key upper-left, cool fill right, rim from
-    // behind-top so the silhouette pops on any background.
-    // Low ambient plus a sky/ground hemisphere: the top catches light, the
-    // underside falls into shade, which is most of what makes it look round.
-    scene.add(new THREE.AmbientLight(0xffffff, 0.16));
-    scene.add(new THREE.HemisphereLight(0xf2fff6, 0x1e2a22, 0.6));
-    const key = new THREE.DirectionalLight(0xffe9d2, 1.9);
-    key.position.set(-2.2, 3, 2.5);
+    // A soft toy-photo rig: a warm key from the upper left, a big sky fill whose
+    // underside takes the bird's own color (so shade stays saturated, not gray),
+    // and a rim that lifts the silhouette off the page.
+    const look = tuningRef.current;
+    scene.add(new THREE.HemisphereLight(0xffffff, new THREE.Color(look.lightColor), 2.3));
+    const key = new THREE.DirectionalLight(0xfff4e6, 1.7);
+    key.position.set(-2.2, 3.2, 3.4);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xd6e6ff, 0.55);
-    fill.position.set(2.5, 0.8, 1.5);
-    scene.add(fill);
-    // Rim light from the tokens: keeps the silhouette against busy field
-    // regions on the dark environment.
-    const rim = new THREE.DirectionalLight(BOT.rimColor, BOT.rimIntensity);
-    rim.position.set(0.4, 2.6, -3);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.8);
+    rim.position.set(1.6, 2.2, -3);
     scene.add(rim);
 
     const disposables: { dispose(): void }[] = [];
@@ -693,7 +529,6 @@ export function GuideBird3D({
     };
 
     const softTex = track(makeSoftTexture());
-    const toonGradient = track(makeToonGradient());
 
     // Scene graph: root sits at the GROUND so squash pivots at the feet, not
     // the belly. content holds the body one lift up.
@@ -708,149 +543,38 @@ export function GuideBird3D({
     const lean = new THREE.Group(); // rotZ/rotX pose leans
     content.add(lean);
 
-    // Body.
-    const bodyGeo = track(makeBodyGeometry());
-    let mats = makeMaterials(tuningRef.current.materialStyle, toonGradient);
-    let bodyMat = track(mats.body);
-    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-    bodyMesh.scale.z = BODY_RZ_SCALE;
-    lean.add(bodyMesh);
-    paintBody(bodyGeo, tuningRef.current.bodyColor, tuningRef.current.bellyCoverage);
-
-    // Flippers: squashed capsules pivoted at the shoulder.
-    const flipperGeo = track(new THREE.CapsuleGeometry(0.1, 0.36, 6, 14));
-    let flipperMat = track(mats.solid(tuningRef.current.bodyColor));
-    const makeFlipper = (side: -1 | 1) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * BODY_RX * 0.94, 0.12, 0.02);
-      const mesh = new THREE.Mesh(flipperGeo, flipperMat);
-      mesh.scale.set(1, 1, 0.45); // flattened, flipper-like
-      mesh.position.y = -0.22; // hang from the shoulder pivot
-      pivot.add(mesh);
-      lean.add(pivot);
-      return pivot;
+    // The figure. Its origin is the ground; lean pivots at mid height, so
+    // spins and rolls turn about the middle.
+    const bird = buildBird(
+      { deep: look.bodyColor, light: look.lightColor, headgear: look.headgear, glasses: look.glasses },
+      softTex,
+      track,
+    );
+    bird.figure.position.y = -BODY_LIFT;
+    lean.add(bird.figure);
+    for (const e of bird.eyes) e.group.scale.setScalar(look.eyeSize);
+    bird.head.rotation.z = look.headTilt;
+    const [eyeL, eyeR] = bird.eyes;
+    // Wing angles are measured away from the body: 0 hangs straight down, and
+    // about 2.1 is as high as a wing goes before it meets the head.
+    const WING_REST = 0.42;
+    const WING_MAX = 2.15;
+    const TAIL_Z = bird.tail.rotation.z;
+    const SHOULDER_X = bird.wingR.position.x;
+    const poseWing = (wing: THREE.Group, side: -1 | 1, angle: number) => {
+      const a = Math.min(WING_MAX, Math.max(-0.1, angle));
+      wing.rotation.z = side * a;
+      // A raised wing reaches out and stretches a little, so it clears the big
+      // head and a wave can be seen.
+      const lift = smoothstep(0.9, 1.9, a);
+      wing.position.x = side * (SHOULDER_X + 0.1 * lift);
+      wing.scale.setScalar(1 + 0.22 * lift);
     };
-    const FLIP_REST = 0.55; // resting angle, slightly out and down
-    const flipperL = makeFlipper(-1);
-    const flipperR = makeFlipper(1);
-    flipperL.rotation.z = FLIP_REST;
-    flipperR.rotation.z = -FLIP_REST;
-
-    // Feet: tiny rounded nubs peeking from under the front.
-    const feetGeo = track(new THREE.SphereGeometry(0.115, 20, 14));
-    const feetColor = new THREE.Color(tuningRef.current.bodyColor).multiplyScalar(FEET_TINT);
-    let feetMat = track(mats.solid(`#${feetColor.getHexString()}`));
-    const feet: THREE.Mesh[] = [];
-    for (const side of [-1, 1] as const) {
-      const foot = new THREE.Mesh(feetGeo, feetMat);
-      foot.scale.set(1.15, 0.5, 1.35);
-      foot.position.set(side * 0.27, -BODY_RY * BODY_SIT - 0.02, 0.3);
-      lean.add(foot);
-      feet.push(foot);
-    }
-
-    // Antenna nub: the one small detail that sells "robot".
-    const antennaColor = new THREE.Color(tuningRef.current.bodyColor).multiplyScalar(ANTENNA_TINT);
-    let antennaMat = track(mats.solid(`#${antennaColor.getHexString()}`));
-    const antennaStemGeo = track(new THREE.CylinderGeometry(0.02, 0.025, 0.12, 10));
-    const antennaTipGeo = track(new THREE.SphereGeometry(0.05, 14, 10));
-    const antenna = new THREE.Group();
-    const stem = new THREE.Mesh(antennaStemGeo, antennaMat);
-    const tip = new THREE.Mesh(antennaTipGeo, antennaMat);
-    tip.position.y = 0.09;
-    antenna.add(stem);
-    antenna.add(tip);
-    antenna.position.set(0.12, BODY_RY * 0.99, 0);
-    antenna.rotation.z = -0.12;
-    lean.add(antenna);
-
-    // Crest: three feathers fanned on top of the head, the other headgear.
-    const crestGeo = track(new THREE.CapsuleGeometry(0.065, 0.26, 4, 10));
-    const crest = new THREE.Group();
-    for (const [i, tilt] of [-0.55, 0, 0.55].entries()) {
-      const pivot = new THREE.Group();
-      pivot.rotation.z = tilt;
-      const feather = new THREE.Mesh(crestGeo, antennaMat);
-      feather.position.y = 0.16 + (i === 1 ? 0.05 : 0);
-      feather.scale.z = 0.6;
-      pivot.add(feather);
-      crest.add(pivot);
-    }
-    crest.position.set(-0.02, BODY_RY * 0.9, -0.04);
-    crest.rotation.x = -0.25; // swept back a little
-    lean.add(crest);
-
-    // Face group: eyes (rounded rects + highlight), happy arcs, beak/mouth,
-    // cheeks. Everything on the white panel, low-set.
-    const face = new THREE.Group();
-    lean.add(face);
-    const eyeGeo = track(makeEyeGeometry());
-    const eyeMat = track(new THREE.MeshBasicMaterial({ color: EYE_COLOR }));
-    const highlightGeo = track(new THREE.CircleGeometry(HIGHLIGHT_R, 16));
-    const highlightMat = track(new THREE.MeshBasicMaterial({ color: EYE_HIGHLIGHT }));
-    const arcGeo = track(makeHappyArcGeometry());
-    const arcMat = track(new THREE.MeshBasicMaterial({ color: EYE_COLOR }));
-    type Eye = { group: THREE.Group; open: THREE.Mesh; arc: THREE.Mesh; side: -1 | 1 };
-    const makeEye = (side: -1 | 1): Eye => {
-      const group = new THREE.Group();
-      group.position.set(side * EYE_SPACING, EYE_BASE_Y, EYE_Z);
-      const open = new THREE.Mesh(eyeGeo, eyeMat);
-      const hl = new THREE.Mesh(highlightGeo, highlightMat);
-      hl.position.set(-side * EYE_W * 0.2, EYE_H * 0.24, 0.005); // upper inner corner
-      open.add(hl);
-      const arc = new THREE.Mesh(arcGeo, arcMat);
-      arc.visible = false;
-      group.add(open);
-      group.add(arc);
-      face.add(group);
-      return { group, open, arc, side };
+    const poseWings = (l: number, r: number) => {
+      poseWing(bird.wingL, -1, l);
+      poseWing(bird.wingR, 1, r);
     };
-    const eyeL = makeEye(-1);
-    const eyeR = makeEye(1);
-
-    // Glasses: two wire rings and a bridge, in front of the eyes.
-    const glassesMat = track(new THREE.MeshStandardMaterial({ color: GLASSES_COLOR, roughness: 0.35, metalness: 0.4 }));
-    const ringGeo = track(new THREE.TorusGeometry(0.2, 0.022, 10, 36));
-    const bridgeGeo = track(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 8));
-    const glasses = new THREE.Group();
-    for (const side of [-1, 1] as const) {
-      const ring = new THREE.Mesh(ringGeo, glassesMat);
-      ring.position.x = side * EYE_SPACING;
-      ring.rotation.y = side * 0.22; // follow the curve of the face
-      glasses.add(ring);
-    }
-    const bridge = new THREE.Mesh(bridgeGeo, glassesMat);
-    bridge.rotation.z = Math.PI / 2;
-    bridge.position.y = 0.04;
-    glasses.add(bridge);
-    glasses.position.z = EYE_Z + 0.07;
-    face.add(glasses);
-
-    // Beak (rounded nub) and mouth (curved line): FACE_STYLE picks one.
-    const beakGeo = track(new THREE.ConeGeometry(0.085, 0.16, 18));
-    const beakMat = track(new THREE.MeshStandardMaterial({ color: BEAK_COLOR, roughness: 0.5 }));
-    const beak = new THREE.Mesh(beakGeo, beakMat);
-    beak.rotation.x = Math.PI / 2 - 0.18; // tip forward, a touch downward
-    beak.position.set(0, EYE_BASE_Y + BEAK_Y_OFFSET, EYE_Z + 0.08);
-    face.add(beak);
-    const mouthGeo = track(makeMouthGeometry());
-    const mouthMat = track(new THREE.MeshBasicMaterial({ color: MOUTH_COLOR }));
-    const mouth = new THREE.Mesh(mouthGeo, mouthMat);
-    mouth.position.set(0, EYE_BASE_Y + BEAK_Y_OFFSET, EYE_Z + 0.02);
-    mouth.visible = false;
-    face.add(mouth);
-
-    // Cheeks: very faint blush sprites.
-    const cheekMatL = track(new THREE.SpriteMaterial({ map: softTex, color: CHEEK_COLOR, transparent: true, opacity: CHEEK_OPACITY, depthWrite: false }));
-    const cheekMatR = track(new THREE.SpriteMaterial({ map: softTex, color: CHEEK_COLOR, transparent: true, opacity: CHEEK_OPACITY, depthWrite: false }));
-    const cheeks: THREE.Sprite[] = [];
-    for (const [side, m] of [[-1, cheekMatL], [1, cheekMatR]] as const) {
-      const cheek = new THREE.Sprite(m);
-      cheek.position.set(side * CHEEK_X, EYE_BASE_Y + CHEEK_Y_OFFSET, EYE_Z + 0.02);
-      cheek.scale.setScalar(CHEEK_SCALE);
-      face.add(cheek);
-      cheeks.push(cheek);
-    }
+    poseWings(WING_REST, WING_REST);
 
     // Ground shadow: soft ellipse that widens on squash, fades on jumps.
     const shadowGeo = track(new THREE.PlaneGeometry(1, 1));
@@ -868,14 +592,14 @@ export function GuideBird3D({
       const m = track(new THREE.SpriteMaterial({ map: softTex, color: 0xdfe7ee, transparent: true, opacity: 0, depthWrite: false }));
       dotMats.push(m);
       const d = new THREE.Sprite(m);
-      d.position.set(0.72 + i * 0.17, BODY_LIFT + 0.72 + i * 0.12, 0.2);
+      d.position.set(0.72 + i * 0.17, HEAD_Y + 0.42 + i * 0.12, 0.2);
       d.scale.setScalar(0.09 + i * 0.02);
       root.add(d);
       dots.push(d);
     }
     const cloudMat = track(new THREE.SpriteMaterial({ map: softTex, color: 0x8a95a0, transparent: true, opacity: 0, depthWrite: false }));
     const errorCloud = new THREE.Sprite(cloudMat);
-    errorCloud.position.set(0, BODY_LIFT + BODY_RY + 0.42, 0);
+    errorCloud.position.set(0, HEAD_Y + 0.8, 0);
     errorCloud.scale.set(0.5, 0.32, 1);
     root.add(errorCloud);
     const SPARKLE_COUNT = 5;
@@ -892,63 +616,6 @@ export function GuideBird3D({
         dir: new THREE.Vector3(sparkleRand() * 2 - 1, 0.6 + sparkleRand() * 0.7, sparkleRand() * 0.6 - 0.3).normalize(),
       });
     }
-
-    // -----------------------------------------------------------------------
-    // Live tuning application (no rebuild; sliders stay smooth).
-    // -----------------------------------------------------------------------
-    const applyFaceLayout = (t: BotTuning) => {
-      for (const e of [eyeL, eyeR]) {
-        e.group.position.y = EYE_BASE_Y + t.eyeHeight;
-        e.group.scale.setScalar(t.eyeSize);
-      }
-      beak.position.y = EYE_BASE_Y + t.eyeHeight + BEAK_Y_OFFSET;
-      mouth.position.y = EYE_BASE_Y + t.eyeHeight + BEAK_Y_OFFSET;
-      beak.visible = t.faceStyle === "beak";
-      mouth.visible = t.faceStyle === "mouth";
-      for (const c of cheeks) {
-        c.visible = t.cheeks;
-        c.position.y = EYE_BASE_Y + t.eyeHeight + CHEEK_Y_OFFSET;
-      }
-      glasses.visible = t.glasses;
-      glasses.position.y = EYE_BASE_Y + t.eyeHeight;
-      glasses.scale.setScalar(t.eyeSize);
-      antenna.visible = t.headgear === "antenna";
-      crest.visible = t.headgear === "crest";
-    };
-    let currentMaterialStyle = tuningRef.current.materialStyle;
-    const applyTuning = (t: BotTuning) => {
-      paintBody(bodyGeo, t.bodyColor, t.bellyCoverage);
-      if (t.materialStyle !== currentMaterialStyle) {
-        currentMaterialStyle = t.materialStyle;
-        mats = makeMaterials(t.materialStyle, toonGradient);
-        const newBody = track(mats.body);
-        bodyMesh.material = newBody;
-        bodyMat = newBody;
-        const newFlipper = track(mats.solid(t.bodyColor));
-        flipperL.children[0] && ((flipperL.children[0] as THREE.Mesh).material = newFlipper);
-        flipperR.children[0] && ((flipperR.children[0] as THREE.Mesh).material = newFlipper);
-        flipperMat = newFlipper;
-        const fc = new THREE.Color(t.bodyColor).multiplyScalar(FEET_TINT);
-        const newFeet = track(mats.solid(`#${fc.getHexString()}`));
-        for (const f of feet) f.material = newFeet;
-        feetMat = newFeet;
-        const ac = new THREE.Color(t.bodyColor).multiplyScalar(ANTENNA_TINT);
-        const newAntenna = track(mats.solid(`#${ac.getHexString()}`));
-        stem.material = newAntenna;
-        tip.material = newAntenna;
-        antennaMat = newAntenna;
-      } else {
-        const setColor = (m: THREE.Material, hex: THREE.Color) => {
-          (m as THREE.MeshPhysicalMaterial).color.copy(hex);
-        };
-        setColor(flipperMat, new THREE.Color(t.bodyColor));
-        setColor(feetMat, new THREE.Color(t.bodyColor).multiplyScalar(FEET_TINT));
-        setColor(antennaMat, new THREE.Color(t.bodyColor).multiplyScalar(ANTENNA_TINT));
-      }
-      applyFaceLayout(t);
-    };
-    applyTuningRef.current = applyTuning;
-    applyFaceLayout(tuningRef.current);
 
     // -----------------------------------------------------------------------
     // Animation. Continuous values ease toward per-state targets; one-shot
@@ -969,8 +636,10 @@ export function GuideBird3D({
       rotZ: 0,
       rotX: 0,
       rotY: 0, // antic body turn (spin, look-around, cursor follow)
-      flipL: FLIP_REST,
-      flipR: -FLIP_REST,
+      flipL: WING_REST,
+      flipR: WING_REST,
+      headTilt: look.headTilt,
+      headNod: 0,
       eyeArc: 0, // 0 open eyes, 1 happy arcs (crossfaded by visibility swap at 0.5)
       eyeSad: 0, // 0..1 outer-corner-down rotation
       eyeOpen: 1, // blink scale
@@ -997,7 +666,7 @@ export function GuideBird3D({
     let anticStart = 0;
     let anticSeed = 0;
     let anticFade = 0;
-    let anticForced = false; // /bot-test buttons play even outside idle
+    let anticForced = false; // an antic the guide fires plays even outside idle
     let lastAnticName = "";
     let nextAnticAt = performance.now() + 5000;
     const pickAntic = (prof: BotProfile): AnticDef => {
@@ -1033,7 +702,7 @@ export function GuideBird3D({
     let wanderX = 0;
     let wanderZ = 0;
     let nextWanderAt = performance.now() + 4000;
-    const feetBaseY = feet.map((f) => f.position.y);
+    const feetBaseY = bird.feet.map((f) => f.position.y);
 
     registerApi?.({
       fireAntic: (name: string) => {
@@ -1072,8 +741,10 @@ export function GuideBird3D({
       let tgY = 0;
       let tgRotZ = 0;
       let tgRotX = 0;
-      let tgFlipL = FLIP_REST;
-      let tgFlipR = -FLIP_REST;
+      let tgFlipL = WING_REST;
+      let tgFlipR = WING_REST;
+      let tgTilt = t.headTilt;
+      let tgNod = 0;
       let tgArc = 0;
       let tgSad = 0;
       let tgDots = 0;
@@ -1088,13 +759,17 @@ export function GuideBird3D({
           shiftDir = -shiftDir;
         }
         tgRotZ = shiftDir * WEIGHT_SHIFT_RAD;
-        tgFlipL = FLIP_REST + 0.05 * Math.sin(now / 1300);
-        tgFlipR = -FLIP_REST - 0.05 * Math.sin(now / 1300 + 1.1);
+        tgTilt = t.headTilt - shiftDir * HEAD_TILT_RAD; // the head tips the other way, as birds do
+        tgNod = 0.03 * Math.sin(now / 900);
+        tgFlipL = WING_REST + 0.06 * Math.sin(now / 1300);
+        tgFlipR = WING_REST + 0.06 * Math.sin(now / 1300 + 1.1);
       } else if (s === "thinking") {
         tgSquash = breath;
         tgRotX = -THINK_TILT_RAD * 0.7; // lean back
         tgRotZ = THINK_TILT_RAD; // tilt
-        tgFlipR = -2.15; // one flipper toward the chin
+        tgFlipR = 2 + 0.12 * Math.sin(now / 160); // scratching its head
+        tgTilt = t.headTilt - THINK_TILT_RAD;
+        tgNod = -0.08; // looking up for the answer
         tgDots = 1;
       } else if (s === "loading") {
         const p = (sinceEntry % LOAD_BOUNCE_PERIOD_S) / LOAD_BOUNCE_PERIOD_S;
@@ -1103,13 +778,13 @@ export function GuideBird3D({
         tgSquash = 1 + 0.08 * Math.sin(Math.PI * p) - LOAD_SQUASH * impact;
         tgArc = 1;
         const flap = 0.32 * Math.sin(Math.PI * 2 * p);
-        tgFlipL = FLIP_REST + 0.25 + flap;
-        tgFlipR = -FLIP_REST - 0.25 - flap;
+        tgFlipL = WING_REST + 0.45 + flap;
+        tgFlipR = WING_REST + 0.45 + flap;
       } else if (s === "success") {
         const p = Math.min(1, sinceEntry / SUCCESS_TOTAL_S);
         tgArc = 1;
-        tgFlipL = 2.45; // V pose
-        tgFlipR = -2.45;
+        tgFlipL = 2.05; // both wings up
+        tgFlipR = 2.05;
         if (p < 0.18) {
           const q = easeInOutCubic(p / 0.18);
           tgSquash = 1 - 0.15 * q; // anticipation crouch
@@ -1127,14 +802,15 @@ export function GuideBird3D({
         }
         if (p >= 1) {
           tgArc = 0;
-          tgFlipL = FLIP_REST;
-          tgFlipR = -FLIP_REST;
+          tgFlipL = WING_REST;
+          tgFlipR = WING_REST;
           tgSquash = breath;
         }
       } else if (s === "error") {
         tgSquash = ERROR_DEFLATE + 0.015 * Math.sin((sinceEntry / ERROR_BOB_S) * Math.PI * 2); // deflated slow bob
         tgFlipL = 0.1; // drooped
-        tgFlipR = -0.1;
+        tgFlipR = 0.1;
+        tgNod = 0.14; // chin down
         tgSad = 1;
         tgCloud = 1;
       }
@@ -1209,7 +885,7 @@ export function GuideBird3D({
       }
 
       // ---------------------------------------------------------------------
-      // ANTICS (idle only unless fired from /bot-test). Real states always
+      // ANTICS (idle only unless the guide fires one). Real states always
       // win: the fade takes an in-progress antic out over ~250ms.
       // ---------------------------------------------------------------------
       if (s === "idle" && !reducedMotion && !activeAntic && now >= nextAnticAt && t.anticFrequency > 0) {
@@ -1251,7 +927,9 @@ export function GuideBird3D({
       tgRotZ += wRoll + (aPose.rotZ ?? 0) * af;
       tgRotX += wLean + (aPose.rotX ?? 0) * af;
       tgFlipL += wFlip + (aPose.flipL ?? 0) * af;
-      tgFlipR += wFlip + (aPose.flipR ?? 0) * af;
+      tgFlipR += -wFlip + (aPose.flipR ?? 0) * af;
+      tgTilt += (aPose.headTilt ?? 0) * af;
+      tgNod += (aPose.headNod ?? 0) * af;
       const tgRotY = (aPose.rotY ?? 0) * af + gaze.x * 0.45 * (aPose.gazeFollow ?? 0) * af;
 
       // Ease everything (crossfade, never cut).
@@ -1262,6 +940,8 @@ export function GuideBird3D({
       cur.rotY += (tgRotY - cur.rotY) * k;
       cur.flipL += (tgFlipL - cur.flipL) * k;
       cur.flipR += (tgFlipR - cur.flipR) * k;
+      cur.headTilt += (tgTilt - cur.headTilt) * k * 0.6; // the head follows a beat late
+      cur.headNod += (tgNod - cur.headNod) * k * 0.6;
       cur.eyeArc += (tgArc - cur.eyeArc) * k;
       cur.eyeSad += (tgSad - cur.eyeSad) * k;
       cur.dotsOpacity += (tgDots - cur.dotsOpacity) * k;
@@ -1303,10 +983,14 @@ export function GuideBird3D({
       lean.rotation.z = cur.rotZ;
       lean.rotation.x = cur.rotX;
       lean.rotation.y = cur.rotY;
-      flipperL.rotation.z = cur.flipL;
-      flipperR.rotation.z = cur.flipR;
-      feet[0].position.y = feetBaseY[0] + footL + (aPose.footL ?? 0) * af;
-      feet[1].position.y = feetBaseY[1] + footR + (aPose.footR ?? 0) * af;
+      poseWings(cur.flipL, cur.flipR);
+      bird.head.rotation.z = cur.headTilt;
+      bird.head.rotation.x = cur.headNod;
+      bird.head.position.y = HEAD_Y + 0.012 * Math.sin(now / 700);
+      bird.tail.rotation.z = TAIL_Z + 0.08 * Math.sin(now / 520) + 0.25 * walkAmp * Math.sin(walkPhase);
+      bird.mouth.scale.y = 1 - 1.7 * cur.eyeSad; // the smile turns over
+      bird.feet[0].position.y = feetBaseY[0] + footL + (aPose.footL ?? 0) * af;
+      bird.feet[1].position.y = feetBaseY[1] + footR + (aPose.footR ?? 0) * af;
 
       // Eyes: arcs crossfade with open eyes at the halfway point; sad tilts
       // outer corners down; gaze shifts the whole face subtly (antic
@@ -1317,17 +1001,17 @@ export function GuideBird3D({
       for (const e of [eyeL, eyeR]) {
         e.open.scale.y = Math.max(0.06, cur.eyeOpen);
         e.group.rotation.z = e.side * -0.24 * cur.eyeSad;
-        e.group.position.x = e.side * EYE_SPACING + gaze.x * GAZE_RANGE * gazeBoost - (s === "thinking" ? 0.03 : 0);
-        e.group.position.y = EYE_BASE_Y + t.eyeHeight + gaze.y * GAZE_RANGE * gazeBoost + thinkLook;
+        e.group.position.x = e.x + gaze.x * GAZE_RANGE * gazeBoost - (s === "thinking" ? 0.03 : 0);
+        e.group.position.y = e.y + gaze.y * GAZE_RANGE * gazeBoost + thinkLook;
       }
 
       // Effects.
       for (let i = 0; i < dots.length; i++) {
         dotMats[i].opacity = cur.dotsOpacity * (0.35 + 0.3 * Math.sin(now / 400 + i * 0.9));
-        dots[i].position.y = BODY_LIFT + 0.72 + i * 0.12 + 0.02 * Math.sin(now / 600 + i);
+        dots[i].position.y = HEAD_Y + 0.42 + i * 0.12 + 0.02 * Math.sin(now / 600 + i);
       }
       cloudMat.opacity = cur.cloudOpacity * 0.55;
-      errorCloud.position.y = BODY_LIFT + BODY_RY + 0.42 + 0.02 * Math.sin(now / 900);
+      errorCloud.position.y = HEAD_Y + 0.8 + 0.02 * Math.sin(now / 900);
       if (sparkleStart > 0) {
         const sp = (now - sparkleStart) / 600;
         if (sp > 1) sparkleStart = 0;
@@ -1359,8 +1043,8 @@ export function GuideBird3D({
       const b = tuningRef.current.build;
       root.scale.set(1 / Math.sqrt(b), b, 1 / Math.sqrt(b));
       lean.rotation.set(0, 0, 0);
-      flipperL.rotation.z = FLIP_REST;
-      flipperR.rotation.z = -FLIP_REST;
+      poseWings(WING_REST, WING_REST);
+      bird.mouth.scale.y = st === "error" ? -0.7 : 1;
       setEyes(st === "loading" || st === "success");
       eyeL.open.scale.y = 1;
       eyeR.open.scale.y = 1;
@@ -1368,15 +1052,13 @@ export function GuideBird3D({
       for (const m of dotMats) m.opacity = st === "thinking" ? 0.5 : 0;
       if (st === "thinking") {
         lean.rotation.z = THINK_TILT_RAD;
-        flipperR.rotation.z = -2.15;
+        poseWings(WING_REST, 2);
       } else if (st === "success") {
-        flipperL.rotation.z = 2.45;
-        flipperR.rotation.z = -2.45;
+        poseWings(2.05, 2.05);
       } else if (st === "error") {
         const bw = 1.02 / Math.sqrt(tuningRef.current.build);
         root.scale.set(bw, ERROR_DEFLATE * tuningRef.current.build, bw);
-        flipperL.rotation.z = 0.1;
-        flipperR.rotation.z = -0.1;
+        poseWings(0.1, 0.1);
         eyeL.group.rotation.z = 0.24;
         eyeR.group.rotation.z = -0.24;
       }
@@ -1420,7 +1102,6 @@ export function GuideBird3D({
         mount.removeEventListener("pointerenter", onEnter);
         mount.removeEventListener("pointerleave", onLeave);
       }
-      applyTuningRef.current = null;
       registerApi?.(null);
       for (const d of disposables) d.dispose();
       renderer.dispose();
@@ -1444,13 +1125,7 @@ export function GuideBird3D({
       className={`relative${onClick ? " cursor-pointer" : ""}`}
       style={{ width: size, height: size }}
     >
-      {noWebGL && (
-        <span
-          aria-hidden="true"
-          className="absolute inset-[18%] rounded-[50%_50%_46%_46%/58%_58%_42%_42%] shadow-md"
-          style={{ background: `radial-gradient(ellipse 34% 40% at 50% 62%, ${BOT.belly} 96%, transparent), ${tuning?.bodyColor ?? BOT.bodyGreen}` }}
-        />
-      )}
+      {noWebGL && <FlatBird deep={tuning?.bodyColor ?? BOT_DEFAULTS.bodyColor} light={tuning?.lightColor ?? BOT_DEFAULTS.lightColor} />}
     </div>
   );
 }
