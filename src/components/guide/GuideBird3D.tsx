@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import * as THREE from "three";
 import { buildBird, HEAD_Y } from "./birdModel";
 
@@ -425,14 +425,34 @@ function makeSoftTexture(): THREE.CanvasTexture {
 
 // The same bird as a flat drawing, for browsers without WebGL.
 function FlatBird({ color }: { color: string }) {
+  const id = useId();
+  const lit = `#${new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.09).getHexString()}`;
+  const deep = `#${new THREE.Color(color).multiplyScalar(0.5).getHexString()}`;
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 h-full w-full">
-      <path d="M31 72 L15 66 L17 77 Z" fill={color} stroke={color} strokeWidth="5" strokeLinejoin="round" />
+      <defs>
+        {/* The light sits up and to the left, as in the 3D version. */}
+        <radialGradient id={`${id}head`} cx="0.34" cy="0.24" r="0.85">
+          <stop offset="0" stopColor={lit} />
+          <stop offset="0.5" stopColor={color} />
+          <stop offset="1" stopColor={deep} />
+        </radialGradient>
+        <radialGradient id={`${id}body`} cx="0.44" cy="0.66" r="0.62">
+          <stop offset="0" stopColor={lit} />
+          <stop offset="0.4" stopColor={color} />
+          <stop offset="1" stopColor={deep} />
+        </radialGradient>
+        <linearGradient id={`${id}wing`} gradientUnits="userSpaceOnUse" x1="0" y1="54" x2="0" y2="78">
+          <stop offset="0" stopColor={color} />
+          <stop offset="1" stopColor={deep} />
+        </linearGradient>
+      </defs>
+      <path d="M31 72 L15 66 L17 77 Z" fill={deep} stroke={deep} strokeWidth="5" strokeLinejoin="round" />
       <path d="M41 88h5M54 88h5" stroke="#D4A96A" strokeWidth="7" strokeLinecap="round" />
-      <path d="M42 58H58Q67 60 67 74Q66 86 50 86Q34 86 33 74Q33 60 42 58Z" fill={color} />
-      <path d="M34 65L29 76" stroke={color} strokeWidth="9" strokeLinecap="round" />
-      <path d="M66 65L76 55" stroke={color} strokeWidth="9" strokeLinecap="round" />
-      <rect x="23" y="18" width="54" height="44" rx="21" fill={color} />
+      <path d="M42 58H58Q67 60 67 74Q66 86 50 86Q34 86 33 74Q33 60 42 58Z" fill={`url(#${id}body)`} />
+      <path d="M34 65L29 76" stroke={`url(#${id}wing)`} strokeWidth="9" strokeLinecap="round" />
+      <path d="M66 65L76 55" stroke={`url(#${id}wing)`} strokeWidth="9" strokeLinecap="round" />
+      <rect x="23" y="18" width="54" height="44" rx="21" fill={`url(#${id}head)`} />
       <circle cx="40" cy="42" r="2.9" fill="#1C1D1A" />
       <circle cx="60" cy="42" r="2.9" fill="#1C1D1A" />
       <path d="M45.5 45.5H54.5L50 50.5Z" fill="#D4A96A" stroke="#D4A96A" strokeWidth="2" strokeLinejoin="round" />
@@ -512,11 +532,11 @@ export function GuideBird3D({
     // underside takes the bird's own color (so shade stays saturated, not gray),
     // and a rim that lifts the silhouette off the page.
     const look = tuningRef.current;
-    scene.add(new THREE.HemisphereLight(0xffffff, new THREE.Color(look.lightColor), 2.9));
-    const key = new THREE.DirectionalLight(0xfff4e6, 1.15);
-    key.position.set(-2.2, 3.2, 3.4);
+    scene.add(new THREE.HemisphereLight(0xffffff, new THREE.Color(look.lightColor), 2.35));
+    const key = new THREE.DirectionalLight(0xfff4e6, 2.3);
+    key.position.set(-2.6, 3.8, 2.9);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xffffff, 0.8);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.5);
     rim.position.set(1.6, 2.2, -3);
     scene.add(rim);
 
