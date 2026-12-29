@@ -14,47 +14,67 @@ vec3 haze(vec2 p) {
 export const SKY_VERTEX = "varying vec2 vP; void main() { vP = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }";
 export const SKY_FRAGMENT = `varying vec2 vP; ${HAZE} void main() { gl_FragColor = vec4(haze(vP), 1.0); }`;
 
-// Painted splats: soft ellipses for the stone, the ivy, and the blurred garden.
-export const SPLAT_VERTEX = /* glsl */ `
-attribute vec4 aColor;
-attribute vec4 aShape;  // size, angle, narrowness, softness
-uniform float uScale, uTime, uMaxPx;
+// How a pluck travels: rings spreading over the web, and through the hall.
+export const RIPPLES = 4;
+export const RIPPLE_SPEED = 9;
+
+// The hall as a scan: small hard points. They gather out of the air on arrival,
+// thin into the haze with distance, and lift as a ripple passes through them.
+export const CLOUD_VERTEX = /* glsl */ `
+attribute vec4 aColor;  // sRGB, then the kind: 0 stone, 1 leaf, 2 light, 3 water
+attribute float aSize;
+uniform float uScale, uRatio, uTime, uReveal;
+uniform vec4 uRipple[${RIPPLES}];
 varying vec4 vColor;
-varying vec4 vShape;
+${HAZE}
+float rand(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void main() {
   vec3 p = position;
-  // Leaves stir; stone (hard, round) does not.
-  float leaf = step(aShape.z, 0.8) * step(aShape.w, 0.6);
-  p.xy += leaf * 0.035 * vec2(sin(uTime * 1.1 + p.x * 1.7 + p.y), cos(uTime * 0.9 + p.y * 1.3));
+  float kind = floor(aColor.a * 255.0 / 60.0 + 0.5);
+  float r1 = rand(p), r2 = rand(p.zxy + 3.1), r3 = rand(p.yzx + 7.7);
+  if (kind == 1.0) p += 0.05 * vec3(sin(uTime * 0.9 + p.x + p.y), 0.0, cos(uTime * 0.7 + p.z));
+  if (kind == 2.0) p += vec3(sin(uTime * 0.13 + r1 * 40.0), sin(uTime * 0.17 + r2 * 40.0), 0.0) * 0.8;
+  // One point in fourteen never settles: the loose edge of the scan.
+  float loose = step(0.93, r3);
+  p += loose * (vec3(r1, r2, fract(r3 * 91.0)) - 0.5) * vec3(1.8, 1.8, 1.8) * (1.0 + 0.25 * sin(uTime * 0.4 + r1 * 20.0));
+  float back = clamp(-p.z / 120.0, 0.0, 1.0);
+  float k = clamp(uReveal * 2.0 - back * 0.6 - r1 * 0.4, 0.0, 1.0);
+  k = 1.0 - pow(1.0 - k, 3.0);
+  p += (vec3(r1, r2, r3) - vec3(0.5, 0.2, 0.5)) * (1.0 - k) * vec3(7.0, 9.0, 7.0);
+  float hot = 0.0;
+  for (int i = 0; i < ${RIPPLES}; i++) {
+    vec4 r = uRipple[i];
+    float age = uTime - r.z, w = distance(p, vec3(r.xy, 0.0)) - age * ${RIPPLE_SPEED.toFixed(1)} * 1.6;
+    if (r.w > 0.0) hot += r.w * exp(-age * 0.75) * exp(-w * w * 0.10);
+  }
+  hot = min(hot, 1.0);
+  p.y += hot * (0.2 + r2) * 0.7;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = min(uMaxPx, aShape.x * uScale / -mv.z);
-  vColor = aColor;
-  vShape = aShape;
-  vShape.y += leaf * 0.12 * sin(uTime * 0.8 + p.x * 3.0);
+  float px = aSize * uScale / -mv.z;
+  gl_PointSize = clamp(px * 0.62, 0.8 * uRatio, (1.1 + r2 * 0.9) * uRatio) * (kind == 1.0 ? 1.3 : 1.0) * (1.0 + hot * 0.7);
+  // Fog by depth behind the web, so what is near stays legible in front.
+  float fog = 1.0 - exp(-max(0.0, -p.z + 4.0) / 42.0);
+  vec3 air = haze(gl_Position.xy / gl_Position.w);
+  // Pale sunlit limestone, and greener leaves, so the web stays the darker thing.
+  vec3 c = kind == 1.0 ? aColor.rgb * vec3(1.22, 1.38, 0.92) : mix(pow(aColor.rgb, vec3(0.72)), vec3(1.0, 0.94, 0.78), 0.3);
+  c = mix(c, vec3(1.0, 0.80, 0.42), hot * 0.75);
+  vColor = vec4(mix(c, air, fog), k * mix(0.95, 0.42, fog));
 }
 `;
-export const SPLAT_FRAGMENT = /* glsl */ `
+export const CLOUD_FRAGMENT = /* glsl */ `
 varying vec4 vColor;
-varying vec4 vShape;
 void main() {
   vec2 d = gl_PointCoord * 2.0 - 1.0;
-  float c = cos(vShape.y), s = sin(vShape.y);
-  d = vec2(c * d.x + s * d.y, (c * d.y - s * d.x) / vShape.z);
-  float r = length(d);
-  float a = vColor.a * (1.0 - smoothstep(1.0 - vShape.w, 1.0, r));
-  if (a < 0.004) discard;
-  // Out of focus lights are a touch brighter at the rim.
-  float rim = step(0.9, vShape.w) * 0.0 + smoothstep(0.55, 0.9, r) * 0.05;
-  gl_FragColor = vec4(vColor.rgb + rim, a);
+  float a = vColor.a * (1.0 - smoothstep(0.7, 1.0, length(d)));
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(vColor.rgb, a);
 }
 `;
 
 // Silk: every thread is a curve given by its two ends and a control point,
 // drawn as a ribbon a few pixels wide, beaded with dew. u runs from the file
 // that makes the reference to the file it names, and so does the light on it.
-export const RIPPLES = 4;
-export const RIPPLE_SPEED = 9;
 export const THREAD_VERTEX = /* glsl */ `
 attribute float aU, aSide;
 attribute vec3 aA, aB, aC, aColorA, aColorB;

@@ -1,5 +1,5 @@
-// The skills web, live: dewdrops on silk, strung across an ivy covered arch of
-// the same stone hall as the landing page. Every drop is a file, every
+// The skills web, live: dewdrops on silk, strung between two columns of the
+// landing page's stone hall, which is drawn as a point cloud. Every drop is a file, every
 // coloured thread a real reference between two files, and pulling one moves
 // the ones it is tied to. The pale silk behind is only the web's frame.
 import * as THREE from "three";
@@ -7,9 +7,10 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { SkillGraph } from "@/lib/skills-graph";
 import { funnel, layoutWeb, REACH, rng } from "./web-layout";
 import { makeSpider } from "./web-spider";
+import { loadHall, springing, type Opening } from "./web-world";
 import {
   DROP_FRAGMENT, DROP_VERTEX, RIPPLES, RIPPLE_SPEED, SKY_FRAGMENT, SKY_VERTEX,
-  SPLAT_FRAGMENT, SPLAT_VERTEX, THREAD_FRAGMENT, THREAD_VERTEX,
+  THREAD_FRAGMENT, THREAD_VERTEX,
 } from "./web-shaders";
 
 export interface Focus { selected: string | null; hovered: string | null; family: string | null }
@@ -73,81 +74,21 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   sky.renderOrder = 0;
   scene.add(sky);
 
-  type Splat = { p: [number, number, number]; c: [number, number, number, number]; s: [number, number, number, number] };
-  const splats: Splat[] = [];
-  const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t) as [number, number, number];
-  // The garden, well out of focus.
-  for (let i = 0; i < 90; i++) {
-    const t = rand(), y = -11 + rand() * 24;
-    const c = mix([0.36, 0.50, 0.36], y > 3 ? [0.90, 0.95, 0.84] : [0.62, 0.73, 0.50], t);
-    splats.push({ p: [(rand() - 0.5) * 46, y, -16 + rand() * 6], c: [...c, 0.10 + rand() * 0.16], s: [2.2 + rand() * 4.2, 0, 1, 0.22 + rand() * 0.5] });
-  }
-  // The arch the web hangs in.
-  const openX = REACH * sx + 1.15, archY = 0.5, openY = REACH * 0.86 * sy + 1.0 - archY;
-  const jamb = (y: number) => (y < archY ? openX : openX * Math.sqrt(Math.max(0, 1 - ((y - archY) / openY) ** 2)));
-  const SUN = [0.6, 0.8];
-  const stone = (x: number, y: number, z: number, nx: number, ny: number, tone: number) => {
-    const light = 0.5 + 0.5 * (nx * SUN[0] + ny * SUN[1]);
-    const c = mix([0.47, 0.50, 0.43], [0.90, 0.89, 0.79], Math.min(1, light * 0.55 + tone * 0.5));
-    splats.push({ p: [x, y, z], c: [...c, 0.8], s: [0.55 + rand() * 0.6, Math.atan2(ny, nx) + 1.57 + (rand() - 0.5) * 0.5, 0.6 + rand() * 0.2, 0.9] });
-  };
-  const COURSE = 1.25;
-  for (let i = 0; i < 7600; i++) {
-    // Along the edge of the opening, then outward into the wall.
-    const out = rand() ** 1.5 * 9;
-    const run = rand() * 2 - 1, side = run < 0 ? -1 : 1, k = Math.abs(run);
-    let x: number, y: number, nx: number, along: number;
-    if (k < 0.5) { // jambs
-      y = archY - (k / 0.5) * 13;
-      x = side * (openX + out); nx = -side; along = y;
-    } else { // the arch itself
-      const a = ((k - 0.5) / 0.5) * (Math.PI / 2);
-      nx = -side * Math.cos(a);
-      x = side * Math.cos(a) * (openX + out); y = archY + Math.sin(a) * (openY + out); along = a * (openY + openX) * 0.5;
-    }
-    const block = Math.floor(along / COURSE), joint = Math.abs(along / COURSE - block - 0.5) * 2;
-    const ring = out < 1.5;
-    if (ring && joint > 0.93 && rand() < 0.85) continue; // the joints between stones
-    const tone = ((Math.sin(block * 12.9 + side * 3 + (ring ? 0 : Math.floor(out / 1.3) * 7)) * 43758.5) % 1 + 1) % 1;
-    const soffit = out < 0.35 ? 0.35 : 0;
-    stone(x, y, 1.5 + Math.min(out, 1.5) * 0.35 + rand() * 0.1, ring ? nx * -0.4 : 0, ring ? 0.5 : 0.1, tone * 0.7 - soffit + (ring ? 0.32 : 0));
-  }
-  splats.sort((a, b) => a.p[2] - b.p[2]);
-  // Ivy, climbing the stone and trailing into the opening, drawn over it.
-  const leafDark = [0.17, 0.33, 0.18], leafLight = [0.55, 0.70, 0.36];
-  const vine = (x: number, y: number, dx: number, dy: number, n: number, spread: number) => {
-    for (let i = 0; i < n; i++) {
-      dx += (rand() - 0.5) * 0.1; dy += (rand() - 0.5) * 0.1 - 0.012;
-      const l = Math.hypot(dx, dy) || 1;
-      x += (dx / l) * 0.12; y += (dy / l) * 0.12;
-      const thin = 1 - (i / n) * 0.7;
-      for (let k = 0; k < 3; k++) {
-        const ox = (rand() - 0.5) * spread * thin, oy = (rand() - 0.5) * spread * thin;
-        const sun = Math.min(1, Math.max(0, 0.35 + ox * 0.35 + oy * 0.5 + (rand() - 0.5) * 0.7));
-        splats.push({ p: [x + ox, y + oy, 2.2 + rand() * 0.5], c: [...mix(leafDark, leafLight, sun), 0.95], s: [0.26 + rand() * 0.26, rand() * 6.28, 0.5 + rand() * 0.22, 0.3] });
-      }
-    }
-  };
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 9; i++) vine(side * (openX + 0.4 + rand() * 2.4), -10 + rand() * 4, -side * (0.1 + rand() * 0.2), 1, 40 + rand() * 50, 1.1);
-    for (let i = 0; i < 8; i++) {
-      const y = archY + (0.35 + rand() * 0.62) * openY, x = side * (jamb(y) + 0.35);
-      vine(x, y + 0.7, -side * 0.15, -1, 16 + rand() * 26, 0.7);
-      vine(x + side * 0.6, y + 1.1, side * 0.6, 0.2, 30, 1.5);
-    }
-  }
-  const splatGeo = keep(new THREE.BufferGeometry());
-  splatGeo.setAttribute("position", new THREE.Float32BufferAttribute(splats.flatMap((s) => s.p), 3));
-  splatGeo.setAttribute("aColor", new THREE.Float32BufferAttribute(splats.flatMap((s) => s.c), 4));
-  splatGeo.setAttribute("aShape", new THREE.Float32BufferAttribute(splats.flatMap((s) => s.s), 4));
-  const gl = renderer.getContext();
-  const painted = new THREE.Points(splatGeo, keep(new THREE.ShaderMaterial({
-    vertexShader: SPLAT_VERTEX, fragmentShader: SPLAT_FRAGMENT, transparent: true, depthTest: false, depthWrite: false,
-    uniforms: { uScale: scale, uTime: time, uMaxPx: { value: Math.min(480, gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] as number) } },
-  })));
-  painted.frustumCulled = false;
-  painted.renderOrder = 1;
-  rig.add(painted);
+  // The hall it hangs in, built off the main thread; the web is up before it.
+  const drop = REACH * 0.86 * sy;
+  const open: Opening = { halfWidth: REACH * sx + 1.3, floor: -drop - 1.2, crown: drop + 2.6, z: 1.7 };
+  const reveal = { value: opt.reduced ? 1 : 0 };
+  const leaving = new AbortController();
+  loadHall(open, tall || Math.min(screen.width, screen.height) < 700, {
+    uTime: time, uScale: scale, uRatio: ratio, uReveal: reveal, uRipple: { value: ripples },
+  }, leaving.signal).then((hall) => {
+    if (!hall) return;
+    trash.push(hall.geometry, hall.material as THREE.Material);
+    if (leaving.signal.aborted) return trash.splice(-2).forEach((x) => x.dispose());
+    rig.add(hall);
+    built = true;
+  });
+  let built = false;
 
   // ── Silk ──────────────────────────────────────────────────────────────────
   const ribbon = (count: number, frame: boolean) => {
@@ -177,9 +118,14 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   const SPOKES = tall ? 18 : 24, TURNS = 11;
   const spoke = Array.from({ length: SPOKES }, (_, i) => ((i + (rand() - 0.5) * 0.35) / SPOKES) * Math.PI * 2);
   const rim = (a: number) => { // where a spoke meets the stone
-    const cx = Math.cos(a), cy = Math.sin(a);
-    if (cy <= 0) return Math.min((openX + 0.2) / Math.max(0.001, Math.abs(cx)), 15);
-    return 1 / Math.hypot(cx / (openX + 0.2), cy / (openY + archY + 0.1));
+    const cx = Math.abs(Math.cos(a)), cy = Math.sin(a), side = (open.halfWidth - 0.6) / Math.max(0.001, cx);
+    if (cy <= 0) return Math.min(side, -open.floor / Math.max(0.001, -cy));
+    // Straight up the column, then in along the vault.
+    const spring = springing(open), curve = open.crown - spring;
+    if (side * cy < spring) return side;
+    let r = side;
+    while (r > 0 && ((r * cx) / open.halfWidth) ** 2 + (Math.max(0, r * cy - spring) / curve) ** 2 > 1) r -= 0.05;
+    return r;
   };
   const on = (a: number, r: number) => { const x = Math.cos(a) * r, y = Math.sin(a) * r; return [x, y, funnel(x / sx, y / sy) - 0.25] as const; };
   const pieces: (readonly [readonly number[], readonly number[], readonly number[]])[] = [];
@@ -494,10 +440,13 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     if (!paused) {
       if (!opt.reduced) {
         time.value += dt;
+        if (built) reveal.value = Math.min(1, reveal.value + dt / 2.6);
         simulate(dt);
         if ((gust -= dt) < 0) { gust = 5 + rand() * 4; ripple((rand() - 0.5) * 14, (rand() - 0.5) * 11, 0.22); }
       }
     }
+    // Paused before the hall has gathered: show it whole.
+    if (paused && built) reveal.value = 1;
     const t = time.value;
     // The web leans with the air rather than spinning, so it can be read.
     if (!opt.reduced) rig.rotation.set(Math.sin(t * 0.21) * 0.02, Math.sin(t * 0.16) * 0.085, 0);
@@ -605,6 +554,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     setPaused(p) { paused = p; },
     dispose() {
       stop();
+      leaving.abort();
       clearTimeout(hold);
       io.disconnect();
       ro.disconnect();
