@@ -37,7 +37,7 @@ const PAGE_LINKS: GuideLink[] = [
 // How the guide itself was made. Kept here because no content module covers it.
 const GUIDE_SELF = [
   "The guide is two small robot ravens, Huginn and Muninn (Huey and Muni for short): a purple one with glasses who does the thinking and answers, and a green one with a feather crest who remembers everything and heckles him.",
-  "They started as the scheduler bot in Armaan's research lab, a multi-agent research lab over academic papers. Each is drawn procedurally in Three.js (no model files): a big rounded head on a small body, split down the middle in two tones like a vinyl toy, dot eyes, a beak over a smile, stubby feathered wings, a tail, three-toed feet, an antenna or a feather crest, and glasses on the purple one, animated with squash and stretch.",
+  "They started as the scheduler bot in Armaan's research lab, a multi-agent research lab over academic papers. Each is drawn procedurally in Three.js (no model files): a big rounded head on a small body in one solid color each, like a soft vinyl toy, dot eyes, a beak over a smile, stubby feathered wings, a tail, three-toed feet, an antenna or a feather crest, and glasses on the purple one, animated with squash and stretch.",
   "Their answers come from Claude on the server, given only the content of this website.",
 ].join(" ");
 
