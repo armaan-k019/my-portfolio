@@ -5,8 +5,9 @@ import * as THREE from "three";
 // picked, and strolls when nothing is.
 export interface Spider {
   group: THREE.Group;
-  // heading: the way it is walking, or null when it is sitting still.
-  update(dt: number, at: THREE.Vector3, heading: number | null, time: number): void;
+  // heading: the way it is walking, or null when it is sitting. still: no
+  // breathing, blinking, or growing in, for reduced motion.
+  update(dt: number, at: THREE.Vector3, heading: number | null, time: number, still: boolean): void;
   hop(): void;
   pop(): void;
   dispose(): void;
@@ -76,7 +77,7 @@ export function makeSpider(size: number): Spider {
   let first = true;
   return {
     group,
-    update(dt, at, heading, time) {
+    update(dt, at, heading, time, still) {
       const k = 1 - Math.exp(-dt * 12);
       if (first) { drift.copy(at); first = false; }
       drift.lerp(at, dt === 0 ? 0 : heading === null ? k * 0.7 : k * 1.0);
@@ -86,7 +87,7 @@ export function makeSpider(size: number): Spider {
       turn += Math.atan2(Math.sin(want - turn), Math.cos(want - turn)) * k * 0.6;
       stride += dt * 17 * going;
       jump = Math.max(0, jump - dt * 1.7);
-      grow = Math.min(1, grow + dt * 3);
+      grow = still ? 1 : Math.min(1, grow + dt * 3);
       const up = Math.sin(jump * Math.PI);
       group.position.copy(drift);
       group.position.z += up * 1.6;
@@ -99,7 +100,7 @@ export function makeSpider(size: number): Spider {
         l.hip.rotation.z = l.rest + step * 0.3 * going + Math.sin(time * 1.4 + l.k) * 0.03;
         l.hip.position.z = Math.max(0, step) * 0.14 * going;
       }
-      blink -= dt;
+      if (!still) blink -= dt;
       if (blink < -0.14) blink = 2 + ((time * 7.3) % 3);
       const lid = blink < 0 ? 0.12 : 1;
       for (const e of eyes) e.scale.y += (lid - e.scale.y) * Math.min(1, dt * 40);

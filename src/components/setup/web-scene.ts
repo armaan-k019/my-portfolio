@@ -435,7 +435,11 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     const [x, y] = local(e), i = pick(x, y, e.pointerType !== "mouse");
     down = { x: e.clientX, y: e.clientY, node: i };
     if (i >= 0 && !opt.reduced) {
-      if (e.pointerType === "mouse") take(i);
+      if (e.pointerType === "mouse") {
+        // So letting go outside the web still lets go. Touch does this itself.
+        el.setPointerCapture(e.pointerId);
+        take(i);
+      }
       else hold = setTimeout(() => { take(i); pluck(i, 0.3); }, HOLD_MS);
     } else {
       touched = true;
@@ -455,7 +459,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     el.style.cursor = "grab";
     if (!was || e.type === "pointercancel" || Math.hypot(e.clientX - was.x, e.clientY - was.y) > 6) return;
     const [x, y] = local(e);
-    if (was.node < 0 && onSpider(x, y)) return spider.hop();
+    if (was.node < 0 && onSpider(x, y)) return opt.reduced ? undefined : spider.hop();
     const id = was.node >= 0 ? nodes[was.node].id : null;
     opt.onPick(id !== null && id === focus.selected ? null : id);
   };
@@ -488,8 +492,8 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   const render = (dt: number) => {
     const k = 1 - Math.exp(-dt * 7);
     if (!paused) {
-      time.value += dt;
       if (!opt.reduced) {
+        time.value += dt;
         simulate(dt);
         if ((gust -= dt) < 0) { gust = 5 + rand() * 4; ripple((rand() - 0.5) * 14, (rand() - 0.5) * 11, 0.22); }
       }
@@ -556,7 +560,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
         walk = { path: [t2], step: 0, u: 0, pace: 0.55 };
       }
     }
-    spider.update(step, spot, heading, t);
+    spider.update(step, spot, heading, t, opt.reduced);
 
     renderer.render(scene, camera);
 

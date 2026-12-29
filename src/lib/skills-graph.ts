@@ -93,6 +93,7 @@ function parse(g: unknown): SkillGraph | null {
       evalStatus: str(n.eval_status),
     });
   }
+  if (!nodes.length) return null;
   const nodeIds = new Set(nodes.map((n) => n.id));
 
   const edges: SkillEdge[] = [];
