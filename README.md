@@ -14,13 +14,13 @@ src/components/ — shared React components
 src/lib/ — utilities and shared logic
 content/ — structured data for demos, projects, and other content
 public/ — static assets
-scripts/ — build and maintenance scripts
+scripts/ — data scripts for the Goodfire demo
 
 Setup
 bash
 npm install
 cp .env.example .env.local
-# fill in the four required API keys
+# fill in the API keys
 npm run dev
 
 Required env vars are listed in .env.example. All keys are personal accounts; obtain your own from the respective providers if forking.
