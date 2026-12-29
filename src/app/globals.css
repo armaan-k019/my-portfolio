@@ -213,19 +213,6 @@ body {
 
 /* The landing page's tiles: they arrive one after another, then lean toward
    the pointer (--px and --py run -1 to 1 across the tile). */
-.site-tile {
-  transform:
-    perspective(900px)
-    rotateX(calc(var(--py, 0) * -2.4deg))
-    rotateY(calc(var(--px, 0) * 2.4deg))
-    scale(var(--lift, 1));
-  transition: transform 0.35s var(--ease-soft);
-}
-.site-tile[data-active] { --lift: 1.02; }
-.site-tile-text {
-  transform: translate(calc(var(--px, 0) * 3px), calc(var(--py, 0) * 3px));
-  transition: transform 0.35s var(--ease-soft);
-}
 @keyframes tile-in {
   from { opacity: 0; translate: 0 24px; scale: 0.97; }
 }
@@ -286,6 +273,19 @@ body {
 @keyframes scroll-line { to { transform: scaleX(1); } }
 
 @media screen and (prefers-reduced-motion: no-preference) {
+  .site-tile {
+    transform:
+      perspective(900px)
+      rotateX(calc(var(--py, 0) * -2.4deg))
+      rotateY(calc(var(--px, 0) * 2.4deg))
+      scale(var(--lift, 1));
+    transition: transform 0.35s var(--ease-soft);
+  }
+  .site-tile[data-active] { --lift: 1.02; }
+  .site-tile-text {
+    transform: translate(calc(var(--px, 0) * 3px), calc(var(--py, 0) * 3px));
+    transition: transform 0.35s var(--ease-soft);
+  }
   .site-tile { animation: tile-in 0.8s var(--ease-out-expo) calc(100ms + var(--i, 0) * 90ms) backwards; }
   .fade-in { animation: fade-in 0.2s ease-out; }
   .settle-in, details[open] > :not(summary) { animation: settle-in 0.35s var(--ease-out-expo); }
