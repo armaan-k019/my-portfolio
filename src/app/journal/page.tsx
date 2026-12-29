@@ -35,9 +35,9 @@ export default function JournalPage() {
                 <Link
                   key={post.slug}
                   href={`/blog/${post.slug}`}
-                  className="group flex items-baseline justify-between gap-4 py-4"
+                  className="reveal group flex items-baseline justify-between gap-4 py-4"
                 >
-                  <span className="font-display text-base text-ink group-hover:text-terracotta transition-colors">
+                  <span className="font-display text-base text-ink group-hover:text-terracotta row-title">
                     {post.title}
                   </span>
                   <span className="meta whitespace-nowrap shrink-0">
@@ -59,7 +59,7 @@ export default function JournalPage() {
             <Link href="/photography" className="group block" aria-label={`View all ${TOTAL_PHOTOS} photos`}>
               <div className="grid grid-cols-2 gap-2 mb-3">
                 {previewPhotos.map((photo) => (
-                  <div key={photo.id} className="relative aspect-square rounded-lg overflow-hidden bg-[#D8E6D8]">
+                  <div key={photo.id} className="shot relative aspect-square rounded-lg overflow-hidden bg-[#D8E6D8]">
                     <Image
                       src={photo.src}
                       alt={photo.location}
@@ -71,7 +71,8 @@ export default function JournalPage() {
                 ))}
               </div>
               <span className="text-sm text-terracotta group-hover:text-terracotta-dark transition-colors">
-                View all {TOTAL_PHOTOS}{" "}photos &rarr;
+                View all {TOTAL_PHOTOS}{" "}photos{" "}
+                <span className="inline-block transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1">&rarr;</span>
               </span>
             </Link>
           </section>

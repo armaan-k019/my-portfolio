@@ -121,7 +121,7 @@ export default function OptionsConsistencyPage() {
             <li
               key={s.name}
               style={{ borderBottom: "var(--rule)" }}
-              className="grid grid-cols-1 gap-x-6 gap-y-1 py-4 sm:grid-cols-[minmax(0,13rem)_1fr]"
+              className="reveal grid grid-cols-1 gap-x-6 gap-y-1 py-4 sm:grid-cols-[minmax(0,13rem)_1fr]"
             >
               <p className="font-display text-lg font-semibold text-ink">
                 <span className="meta mr-2">{String(i + 1).padStart(2, "0")}</span>
@@ -143,7 +143,7 @@ export default function OptionsConsistencyPage() {
             <li
               key={r.card}
               style={{ borderBottom: "var(--rule)" }}
-              className="grid grid-cols-1 gap-x-6 gap-y-1 py-4 sm:grid-cols-[minmax(0,13rem)_1fr]"
+              className="reveal grid grid-cols-1 gap-x-6 gap-y-1 py-4 sm:grid-cols-[minmax(0,13rem)_1fr]"
             >
               <p className="font-display text-lg font-semibold text-ink">{r.card}</p>
               <div>

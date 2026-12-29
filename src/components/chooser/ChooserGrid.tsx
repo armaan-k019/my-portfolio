@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import type { Site } from "../../../content/sites";
 import WorldBackdrop from "./world/WorldBackdrop";
 
@@ -29,7 +29,19 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(null), 2400);
   };
-  const reduce = useReducedMotion();
+
+  // The tile under the mouse leans toward it, a few degrees at most
+  // (.site-tile in globals.css).
+  const lean = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--px", ((e.clientX - r.left) / r.width * 2 - 1).toFixed(3));
+    e.currentTarget.style.setProperty("--py", ((e.clientY - r.top) / r.height * 2 - 1).toFixed(3));
+  };
+  const level = (e: PointerEvent<HTMLElement>) => {
+    e.currentTarget.style.removeProperty("--px");
+    e.currentTarget.style.removeProperty("--py");
+  };
 
   const caption = active === null ? null : tiles[active].site;
 
@@ -45,21 +57,20 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
         onMouseLeave={() => setActive(null)}
       >
         {tiles.map((t, i) => (
-          <motion.section
+          <section
             key={t.site.index}
-            // Same initial state on server and client (useReducedMotion is null
-            // during SSR), so hydration matches; reduced motion jumps straight to
-            // the end state instead of skipping the initial one.
-            initial={{ opacity: 0, y: 24, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: active === i ? 1.02 : 1 }}
-            transition={reduce ? { duration: 0 } : { duration: active === null ? 0.9 : 0.4, delay: active === null ? 0.15 + i * 0.12 : 0, ease: [0.16, 1, 0.3, 1] }}
+            data-press
+            data-active={active === i || undefined}
+            style={{ "--i": i } as CSSProperties}
+            onPointerMove={lean}
+            onPointerLeave={level}
             onMouseEnter={() => setActive(i)}
             onFocus={() => setActive(i)}
-            className={`group relative overflow-hidden w-[var(--s)] h-[var(--s)] ring-1 ring-ink/10 backdrop-blur-[2px] shadow-[0_2px_6px_rgba(22,36,26,0.12),0_30px_60px_-20px_rgba(22,36,26,0.5)] ${t.surface}`}
+            className={`site-tile group relative overflow-hidden w-[var(--s)] h-[var(--s)] ring-1 ring-ink/10 backdrop-blur-[2px] shadow-[0_2px_6px_rgba(22,36,26,0.12),0_30px_60px_-20px_rgba(22,36,26,0.5)] ${t.surface}`}
           >
             <div className="absolute inset-0">{t.visual}</div>
             {t.dark && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 z-[15] bg-gradient-to-t from-[#121A16] to-transparent" />}
-            <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 md:p-5">
+            <div className="site-tile-text pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 md:p-5">
               <div className="flex justify-between">
                 <span className="flex items-baseline gap-2">
                   <span className={`coord ${t.dark ? "!text-[#3DD68C]" : "!text-ink"}`}>{t.site.index}</span>
@@ -114,7 +125,7 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
             ) : (
               <Link href={t.site.href} className="absolute inset-0 z-10" aria-label={`${t.site.name}: ${t.site.blurb}`} />
             )}
-          </motion.section>
+          </section>
         ))}
       </div>
       <p className="relative z-10 mt-4 flex h-12 max-w-md items-start justify-center text-center text-sm leading-relaxed text-ink" aria-live="polite">

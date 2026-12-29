@@ -1,14 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import Modal from "./Modal";
 import type { ResearchEntry } from "@/lib/mdx";
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0 },
-};
 
 export default function ResearchSection({ entries }: { entries: ResearchEntry[] }) {
   const [selected, setSelected] = useState<ResearchEntry | null>(null);
@@ -16,22 +10,17 @@ export default function ResearchSection({ entries }: { entries: ResearchEntry[] 
   return (
     <>
       <div style={{ borderTop: "var(--rule)" }}>
-        {entries.map((entry, i) => {
+        {entries.map((entry) => {
           return (
-            <motion.button
+            <button
               key={entry.slug}
-              variants={fadeUp}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, margin: "-80px" }}
-              transition={{ duration: 0.6, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] }}
               onClick={() => setSelected(entry)}
               style={{ borderBottom: "var(--rule)" }}
-              className="group block w-full text-left py-5"
+              className="reveal group block w-full text-left py-5"
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
-                  <h3 className="font-display text-lg font-semibold text-darkblue leading-snug mb-1 group-hover:text-terracotta transition-colors">{entry.title}</h3>
+                  <h3 className="font-display text-lg font-semibold text-darkblue leading-snug mb-1 row-title group-hover:text-terracotta">{entry.title}</h3>
                   {(entry.conference || entry.status) && (
                     <p className="flex flex-wrap items-baseline gap-x-2 mb-1.5">
                       {entry.conference && (
@@ -53,7 +42,7 @@ export default function ResearchSection({ entries }: { entries: ResearchEntry[] 
                   })}
                 </span>
               </div>
-            </motion.button>
+            </button>
           );
         })}
       </div>

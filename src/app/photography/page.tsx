@@ -55,7 +55,7 @@ function Lightbox({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
+      className="fade-in fixed inset-0 z-50 flex items-center justify-center"
       style={{ backgroundColor: "rgba(0,0,0,0.92)" }}
       onClick={onClose}
     >
@@ -107,7 +107,8 @@ function Lightbox({
           if (delta < -50 && hasNext) onNext();
         }}
       >
-        <div className="relative" style={{ maxHeight: "85vh", maxWidth: "90vw" }}>
+        {/* Keyed so each photo settles in as you page through. */}
+        <div key={photo.id} className="settle-in relative" style={{ maxHeight: "85vh", maxWidth: "90vw" }}>
           <Image
             src={photo.src}
             alt={photo.location}
@@ -141,7 +142,7 @@ function PhotoCard({ photo, onClick }: { photo: Photo; onClick: () => void }) {
     >
       {/* Inner div owns the frame, clip, and loading background.
           No fixed aspect-ratio here: the Image's natural height drives the layout. */}
-      <div className="card overflow-hidden">
+      <div className="shot card overflow-hidden">
         {/* Empty alt: the button already says what the photo is. */}
         <Image
           src={photo.src}

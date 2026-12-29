@@ -348,6 +348,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
           setHidden(false);
           writeHidden(false);
         }}
+        data-birds
         className="fixed bottom-3 right-3 z-40 rounded-full border border-[#2E9968]/40 bg-[#FBFCFA]/90 px-3 py-1 font-mono text-[11px] text-[#1F6B48] shadow-sm backdrop-blur-sm hover:bg-[#FBFCFA]"
       >
         bring back the birds
@@ -356,7 +357,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-2 right-2 z-40 flex flex-col items-end sm:bottom-4 sm:right-4">
+    <div data-birds className="pointer-events-none fixed bottom-2 right-2 z-40 flex flex-col items-end sm:bottom-4 sm:right-4">
       {open && (
         <div
           role="dialog"

@@ -82,7 +82,7 @@ export default async function SetupPage() {
                   <div
                     key={f.id}
                     id={f.id}
-                    className="card mb-5 scroll-mt-24 break-inside-avoid overflow-hidden !rounded-xl shadow-[var(--shadow-card)]"
+                    className="reveal card mb-5 scroll-mt-24 break-inside-avoid overflow-hidden !rounded-xl shadow-[var(--shadow-card)]"
                   >
                     <div className="h-1" style={{ background: f.color }} />
                     <h3 className="flex items-baseline justify-between gap-3 px-5 pt-4 pb-3">

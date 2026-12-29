@@ -56,14 +56,14 @@ export default function WorkSection() {
               {col.entries.map((entry) => {
                 const roles = steps(entry.role);
                 return (
-                  <li key={entry.name}>
+                  <li key={entry.name} className="reveal">
                     <button
                       onClick={() => setSelected(entry)}
                       aria-haspopup="dialog"
                       className="group grid w-full grid-cols-[1fr_auto] items-baseline gap-x-3 -mx-2 px-2 py-4 text-left cursor-pointer transition-colors hover:bg-terracotta/5 focus-visible:bg-terracotta/5"
                     >
                       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <span className="font-display text-lg font-semibold text-ink group-hover:text-terracotta group-focus-visible:text-terracotta transition-colors">
+                        <span className="font-display text-lg font-semibold text-ink group-hover:text-terracotta group-focus-visible:text-terracotta row-title">
                           {entry.name}
                         </span>
                         {roles.length === 1 ? (
@@ -83,7 +83,7 @@ export default function WorkSection() {
                           </span>
                         )}
                       </span>
-                      <span aria-hidden className="meta text-sm leading-none group-hover:text-terracotta group-focus-visible:text-terracotta transition-colors">+</span>
+                      <span aria-hidden className="meta text-sm leading-none transition-[color,rotate] duration-300 ease-[var(--ease-out-expo)] group-hover:rotate-90 group-hover:text-terracotta group-focus-visible:rotate-90 group-focus-visible:text-terracotta">+</span>
                     </button>
                   </li>
                 );
