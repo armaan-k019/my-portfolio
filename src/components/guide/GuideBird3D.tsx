@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import * as THREE from "three";
-import { buildBird, HEAD_Y } from "./birdModel";
+import { buildBird, HEAD_Y, type BirdColors } from "./birdModel";
 
 // The guide's mood, driven by the chat: idle between turns, thinking while a
 // question is in flight, success when an answer lands, error when it fails.
@@ -19,8 +19,7 @@ export type GuideBirdState = "idle" | "thinking" | "loading" | "success" | "erro
 export type BotProfileName = "calm" | "curious" | "playful" | "focused";
 
 export type BotTuning = {
-  bodyColor: string; // the deeper of the two tones
-  lightColor: string; // the paler one
+  colors: BirdColors; // mainly `body`; the rest are its shading and accents
   eyeSize: number; // 0.7..1.4 multiplier; bigger = cuter up to a point
   bounceAmplitude: number; // 0.5..1.5 multiplier on loading/success vertical travel
   breathingSpeed: number; // 0.5..2 multiplier on the idle breath rate
@@ -37,8 +36,7 @@ export type BotTuning = {
 };
 
 export const BOT_DEFAULTS: BotTuning = {
-  bodyColor: "#2E9968",
-  lightColor: "#B8ECCD",
+  colors: { body: "#2FA66C", shade: "#0B5563", lit: "#8FE388", belly: "#FFF0B8", tips: "#D5EB6A", rim: "#4FE0C4" },
   eyeSize: 1.0,
   bounceAmplitude: 1.0,
   breathingSpeed: 1.0,
@@ -132,7 +130,8 @@ const BOT_SIZE_PX = 120;
 const PIXEL_RATIO_CAP = 2;
 const HEADROOM = 0.3; // extra canvas above the bird, as a fraction of its size, so a jump is never cut off
 
-const SHADOW_OPACITY = 0.26; // ground contact shadow; raise = heavier grounding
+const SHADOW_OPACITY = 0.36; // wide ground shadow; raise = heavier grounding
+const CORE_OPACITY = 0.6; // the darker part right under the feet
 
 // Animation timing (seconds unless noted). Everything eased, nothing linear.
 const BREATH_PERIOD_S = 3.2; // idle breath cycle
@@ -423,22 +422,110 @@ function makeSoftTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+// What the glossy skin reflects: a dim room with a softbox up on the left, a
+// strip light on the right, and the bird's own shade on the floor.
+function makeStudio(renderer: THREE.WebGLRenderer, colors: BirdColors): THREE.WebGLRenderTarget {
+  const studio = new THREE.Scene();
+  const made: { dispose(): void }[] = [];
+  const add = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, power: number, at: [number, number, number]) => {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...at);
+    if (at.some(Boolean)) mesh.lookAt(0, 0, 0);
+    studio.add(mesh);
+    made.push(geo, mat);
+  };
+  add(new THREE.SphereGeometry(12, 24, 16), 0xe8eef2, 0.45, [0, 0, 0]);
+  add(new THREE.CircleGeometry(1.7, 32), 0xfff6e8, 14, [-3, 4.2, 4]);
+  add(new THREE.PlaneGeometry(0.9, 4), colors.rim, 5, [5, 1.5, 0.5]);
+  add(new THREE.CircleGeometry(9, 32), colors.shade, 0.8, [0, -4, 0]);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const target = pmrem.fromScene(studio, 0.03);
+  pmrem.dispose();
+  for (const d of made) d.dispose();
+  return target;
+}
+
 // The same bird as a flat drawing, for browsers without WebGL.
-function FlatBird({ deep, light }: { deep: string; light: string }) {
+function FlatBird({ colors, headgear, glasses }: Pick<BotTuning, "colors" | "headgear" | "glasses">) {
+  const id = useId();
+  const ref = (name: string) => `url(#${id}${name})`;
+  const { body, shade, lit, belly, tips, rim } = colors;
   return (
-    <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 h-full w-full">
-      <path d="M31 72 L15 66 L17 77 Z" fill={deep} stroke={deep} strokeWidth="5" strokeLinejoin="round" />
-      <path d="M41 88h5M54 88h5" stroke="#D4A96A" strokeWidth="7" strokeLinecap="round" />
-      <path d="M50 58H42Q33 60 33 74Q34 86 50 86Z" fill={light} />
-      <path d="M50 58H58Q67 60 67 74Q66 86 50 86Z" fill={deep} />
-      <path d="M34 65L29 76" stroke={light} strokeWidth="9" strokeLinecap="round" />
-      <path d="M66 65L76 55" stroke={deep} strokeWidth="9" strokeLinecap="round" />
-      <rect x="23" y="18" width="54" height="44" rx="21" fill={light} />
-      <path d="M42 18Q23 19 23 40Q23 62 45 62H57Q56 52 50 46Q47 32 42 18Z" fill={deep} />
+    <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible">
+      <defs>
+        {/* The light sits up and to the left, as in the 3D version. */}
+        <radialGradient id={`${id}head`} cx="0.33" cy="0.22" r="0.88">
+          <stop offset="0" stopColor={lit} />
+          <stop offset="0.38" stopColor={body} />
+          <stop offset="0.62" stopColor={body} />
+          <stop offset="1" stopColor={shade} />
+        </radialGradient>
+        <radialGradient id={`${id}body`} cx="0.4" cy="0.6" r="0.62">
+          <stop offset="0.3" stopColor={body} />
+          <stop offset="1" stopColor={shade} />
+        </radialGradient>
+        <radialGradient id={`${id}belly`} cx="0.4" cy="0.45" r="0.75">
+          <stop offset="0.4" stopColor={belly} />
+          <stop offset="1" stopColor={body} />
+        </radialGradient>
+        <linearGradient id={`${id}chin`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={shade} stopOpacity="0.75" />
+          <stop offset="0.45" stopColor={shade} stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={`${id}wingL`} gradientUnits="userSpaceOnUse" x1="34" y1="65" x2="29" y2="77">
+          <stop offset="0" stopColor={shade} stopOpacity="0.8" />
+          <stop offset="0.3" stopColor={body} />
+          <stop offset="0.75" stopColor={body} />
+          <stop offset="0.9" stopColor={tips} />
+        </linearGradient>
+        <linearGradient id={`${id}wingR`} gradientUnits="userSpaceOnUse" x1="66" y1="65" x2="77" y2="54">
+          <stop offset="0" stopColor={shade} stopOpacity="0.8" />
+          <stop offset="0.3" stopColor={body} />
+          <stop offset="0.75" stopColor={body} />
+          <stop offset="0.9" stopColor={tips} />
+        </linearGradient>
+        <radialGradient id={`${id}gloss`}>
+          <stop offset="0" stopColor="#fff" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={`${id}ground`}>
+          <stop offset="0" stopColor={shade} stopOpacity="0.5" />
+          <stop offset="1" stopColor={shade} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="53" cy="90" rx="29" ry="6" fill={ref("ground")} />
+      <path d="M31 72 L15 66 L17 77 Z" fill={shade} stroke={shade} strokeWidth="5" strokeLinejoin="round" />
+      <path d="M15 66 L17 77" stroke={tips} strokeWidth="5" strokeLinecap="round" />
+      {headgear === "crest" ? (
+        <>
+          <path d="M48 20L42 13M48 20L55 13M48 20L48 9" stroke={body} strokeWidth="6" strokeLinecap="round" />
+          <path d="M42 13h0M55 13h0M48 9h0" stroke={tips} strokeWidth="6" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <path d="M50 19L52 9" stroke={shade} strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="52" cy="8" r="3.4" fill={tips} />
+        </>
+      )}
+      <path d="M41 88h5M54 88h5" stroke="#E0A85A" strokeWidth="7" strokeLinecap="round" />
+      <path d="M42 58H58Q67 60 67 74Q66 86 50 86Q34 86 33 74Q33 60 42 58Z" fill={ref("body")} />
+      <ellipse cx="49" cy="73" rx="11.5" ry="11.5" fill={ref("belly")} />
+      <path d="M42 58H58Q67 60 67 74Q66 86 50 86Q34 86 33 74Q33 60 42 58Z" fill={ref("chin")} />
+      <path d="M34 65L29 76" stroke={ref("wingL")} strokeWidth="9" strokeLinecap="round" />
+      <path d="M66 65L76 55" stroke={ref("wingR")} strokeWidth="9" strokeLinecap="round" />
+      <rect x="23" y="18" width="54" height="44" rx="21" fill={ref("head")} />
+      <path d="M66 23.5Q75 29 75 40Q75 50 68 56" fill="none" stroke={rim} strokeWidth="1.4" strokeLinecap="round" opacity="0.4" />
+      <ellipse cx="38" cy="26" rx="9" ry="5" fill={ref("gloss")} transform="rotate(-22 38 26)" />
+      <ellipse cx="33" cy="48" rx="4" ry="2.6" fill="#F08C7A" opacity="0.5" />
+      <ellipse cx="67" cy="48" rx="4" ry="2.6" fill="#F08C7A" opacity="0.5" />
+      {glasses && <path d="M33 42a7 7 0 1 0 14 0a7 7 0 1 0-14 0M53 42a7 7 0 1 0 14 0a7 7 0 1 0-14 0M47 41q3-2.5 6 0" fill="none" stroke="#2A2723" strokeWidth="1.6" />}
       <circle cx="40" cy="42" r="2.9" fill="#1C1D1A" />
       <circle cx="60" cy="42" r="2.9" fill="#1C1D1A" />
-      <path d="M45.5 45.5H54.5L50 50.5Z" fill="#D4A96A" stroke="#D4A96A" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M46 53.5Q50 56.5 54 53.5" fill="none" stroke="#1C1D1A" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="39.1" cy="41" r="0.9" fill="#fff" />
+      <circle cx="59.1" cy="41" r="0.9" fill="#fff" />
+      <path d="M45.5 46.5H54.5L50 51.5Z" fill="#E0A85A" stroke="#E0A85A" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M46 54.5Q50 57.5 54 54.5" fill="none" stroke="#1C1D1A" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -510,23 +597,30 @@ export function GuideBird3D({
     renderer.domElement.style.pointerEvents = "none";
     mount.appendChild(renderer.domElement);
 
-    // A soft toy-photo rig: a warm key from the upper left, a big sky fill whose
-    // underside takes the bird's own color (so shade stays saturated, not gray),
-    // and a rim that lifts the silhouette off the page.
-    const look = tuningRef.current;
-    scene.add(new THREE.HemisphereLight(0xffffff, new THREE.Color(look.lightColor), 2.3));
-    const key = new THREE.DirectionalLight(0xfff4e6, 1.7);
-    key.position.set(-2.2, 3.2, 3.4);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0xffffff, 0.8);
-    rim.position.set(1.6, 2.2, -3);
-    scene.add(rim);
-
     const disposables: { dispose(): void }[] = [];
     const track = <T extends { dispose(): void }>(x: T): T => {
       disposables.push(x);
       return x;
     };
+
+    // A toy-photo rig: a warm key from the upper left that casts real shadows, a
+    // low sky fill whose underside is the bird's own cool shade (so shadows stay
+    // colorful, not gray), and a small studio for the gloss to reflect.
+    const look = tuningRef.current;
+    scene.add(new THREE.HemisphereLight(0xffffff, new THREE.Color(look.colors.shade), 1.5));
+    const key = new THREE.DirectionalLight(0xfff1dc, 2.6);
+    key.position.set(-2.6, 3.8, 3.1);
+    key.castShadow = true;
+    key.shadow.mapSize.set(512, 512);
+    key.shadow.radius = 5;
+    key.shadow.normalBias = 0.03;
+    Object.assign(key.shadow.camera, { left: -1.8, right: 1.8, top: 1.8, bottom: -1.8, near: 1, far: 10 });
+    scene.add(key);
+    track(key.shadow);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    scene.environment = track(makeStudio(renderer, look.colors)).texture;
+    scene.environmentIntensity = 0.75;
 
     const softTex = track(makeSoftTexture());
 
@@ -546,7 +640,7 @@ export function GuideBird3D({
     // The figure. Its origin is the ground; lean pivots at mid height, so
     // spins and rolls turn about the middle.
     const bird = buildBird(
-      { deep: look.bodyColor, light: look.lightColor, headgear: look.headgear, glasses: look.glasses },
+      { colors: look.colors, headgear: look.headgear, glasses: look.glasses },
       softTex,
       track,
     );
@@ -577,13 +671,22 @@ export function GuideBird3D({
     poseWings(WING_REST, WING_REST);
 
     // Ground shadow: soft ellipse that widens on squash, fades on jumps.
+    const shadowColor = new THREE.Color(look.colors.shade).multiplyScalar(0.25);
     const shadowGeo = track(new THREE.PlaneGeometry(1, 1));
-    const shadowMat = track(new THREE.MeshBasicMaterial({ map: softTex, color: 0x000000, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false }));
+    const shadowMat = track(new THREE.MeshBasicMaterial({ map: softTex, color: shadowColor, transparent: true, opacity: SHADOW_OPACITY, depthWrite: false }));
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.set(0, GROUND_Y + 0.005, 0.1);
     shadow.scale.set(1.5, 1.0, 1);
     scene.add(shadow);
+    // A small dark core right under the feet, which is what makes it stand on
+    // the page. A child, so it follows and fades with the wide one.
+    const coreMat = track(shadowMat.clone());
+    coreMat.opacity = CORE_OPACITY;
+    const core = new THREE.Mesh(shadowGeo, coreMat);
+    core.position.z = 0.002;
+    core.scale.set(0.66, 0.6, 1);
+    shadow.add(core);
 
     // Thinking dots, error cloud, success sparkles: small sprite effects.
     const dotMats: THREE.SpriteMaterial[] = [];
@@ -1032,6 +1135,7 @@ export function GuideBird3D({
       shadow.position.set(posX, GROUND_Y + 0.005, 0.1 + posZ); // the shadow travels with the waddle
       shadow.scale.set(1.5 * (1 + (1 - sq) * 0.6) * (1 - 0.22 * jumpNorm), 1.0 * (1 + (1 - sq) * 0.6) * (1 - 0.22 * jumpNorm), 1);
       shadowMat.opacity = SHADOW_OPACITY * (1 - 0.55 * jumpNorm);
+      coreMat.opacity = CORE_OPACITY * (1 - 0.85 * jumpNorm);
 
       renderer.render(scene, camera);
     };
@@ -1125,7 +1229,7 @@ export function GuideBird3D({
       className={`relative${onClick ? " cursor-pointer" : ""}`}
       style={{ width: size, height: size }}
     >
-      {noWebGL && <FlatBird deep={tuning?.bodyColor ?? BOT_DEFAULTS.bodyColor} light={tuning?.lightColor ?? BOT_DEFAULTS.lightColor} />}
+      {noWebGL && <FlatBird {...BOT_DEFAULTS} {...tuning} />}
     </div>
   );
 }

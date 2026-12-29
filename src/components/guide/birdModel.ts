@@ -2,16 +2,26 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 // ---------------------------------------------------------------------------
-// The bird as a soft vinyl toy: a big rounded head on a small body, split down
-// the middle in two tones of one color (the head and the body swap sides), dot
-// eyes, a small beak over a smile, stubby feathered wings, a tail, and toes.
+// The bird as a glossy vinyl toy: a big rounded head on a small body, mainly
+// one color, with a pale tummy, bright feather tips, dot eyes, a small beak
+// over a smile, stubby feathered wings, a tail, and toes. Volume comes from the
+// lights and shadows, plus color baked in: warmer where the light lands, cooler
+// and deeper where one part tucks under another.
 // Procedural, no model files. This file only builds the figure; GuideBird3D
 // moves it.
 // ---------------------------------------------------------------------------
 
+export type BirdColors = {
+  body: string; // the bird's own color, most of what you see
+  shade: string; // its shadows: deeper, and a step cooler in hue
+  lit: string; // where the light lands: paler, and a step warmer
+  belly: string; // the tummy patch
+  tips: string; // ends of the wings, tail, and crest, and the antenna's ball
+  rim: string; // light catching the far edge
+};
+
 export type BirdLook = {
-  deep: string; // the stronger of the two tones
-  light: string; // the paler one
+  colors: BirdColors;
   headgear: "antenna" | "crest";
   glasses: boolean;
 };
@@ -57,7 +67,7 @@ type Track = <T extends { dispose(): void }>(x: T) => T;
 // A rounded, slightly boxy blob. `shape` reshapes it by height (-1 to 1).
 // Vertices are merged first so no seam shows in the shading.
 function blob(rx: number, ry: number, rz: number, shape?: (v: THREE.Vector3, h: number) => void): THREE.BufferGeometry {
-  const sphere = new THREE.SphereGeometry(1, 48, 36);
+  const sphere = new THREE.SphereGeometry(1, 80, 60);
   sphere.deleteAttribute("uv");
   sphere.deleteAttribute("normal");
   const geo = mergeVertices(sphere, 1e-4);
@@ -85,41 +95,71 @@ function headSurfaceZ(x: number, y: number): number {
   return HEAD_RZ * Math.pow(Math.max(0, rest), 1 / p);
 }
 
-const VINYL = { roughness: 0.42, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.4 } as const;
+const VINYL = { roughness: 0.5, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.28 } as const;
 
-// Two tones meeting at a crisp line, drawn in the shader so the edge stays
-// sharp at any size. `splitX` is GLSL for the line's x at height h (-1 to 1).
-// `shade` darkens the part tucked under the head.
-function twoTone(left: string, right: string, ry: number, splitX: string, shade: string, key: string): THREE.MeshPhysicalMaterial {
-  const mat = new THREE.MeshPhysicalMaterial(VINYL);
-  const uLeft = { value: new THREE.Color(left) };
-  const uRight = { value: new THREE.Color(right) };
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.uLeft = uLeft;
-    s.uniforms.uRight = uRight;
-    s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vToy;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvToy = position;");
-    s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vToy;\nuniform vec3 uLeft;\nuniform vec3 uRight;")
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        float h = vToy.y / ${ry.toFixed(3)};
-        float splitD = vToy.x - (${splitX});
-        float splitW = max(fwidth(splitD), 1e-4);
-        diffuseColor.rgb = mix(uLeft, uRight, smoothstep(-splitW, splitW, splitD)) * (${shade});`,
-      );
+const ramp = THREE.MathUtils.smoothstep;
+
+// How one point of a part is colored, each from 0 to 1.
+type Paint = { shade?: number; lit?: number; belly?: number; tips?: number };
+
+// Colors a part point by point. Shade goes on last, so it falls across the
+// patches as well as the body color.
+function painter(colors: BirdColors) {
+  const c = Object.fromEntries(Object.entries(colors).map(([k, hex]) => [k, new THREE.Color(hex)])) as Record<keyof BirdColors, THREE.Color>;
+  const out = new THREE.Color();
+  const dark = new THREE.Color();
+  return <G extends THREE.BufferGeometry>(geo: G, paint: (x: number, y: number, z: number) => Paint): G => {
+    const pos = geo.getAttribute("position");
+    const rgb = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const { shade = 0, lit = 0, belly = 0, tips = 0 } = paint(pos.getX(i), pos.getY(i), pos.getZ(i));
+      out.copy(c.body).lerp(c.lit, lit).lerp(c.tips, tips).lerp(c.belly, belly);
+      // On a patch the shade is the patch's own color darkened, tinted by the body's.
+      dark.copy(out).multiply(c.body).lerp(c.shade, 1 - 0.6 * Math.max(belly, tips));
+      out.lerp(dark, shade).toArray(rgb, i * 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
+    return geo;
   };
-  mat.customProgramCacheKey = () => key;
-  return mat;
 }
 
-// The head's line runs down the brow, steps across at the beak, then falls away
-// to the chin, like a face in profile.
-const HEAD_SPLIT =
-  "mix(-0.02, -0.25, smoothstep(-0.25, 1.0, h)) + 0.12 * (1.0 - smoothstep(-0.36, -0.24, h)) + 0.16 * (1.0 - smoothstep(-1.0, -0.36, h))";
-const BODY_SPLIT = "0.03 + 0.03 * h";
+// Deepest under the chin, then under the seat and on the side away from the
+// light, which leaves the tummy bulging toward it.
+const bodyPaint = (x: number, y: number, z: number): Paint => {
+  const chin = 0.8 * ramp(y / BODY_RY, 0.05, 0.75);
+  const wings = 0.35 * ramp(Math.abs(x) / BODY_RX, 0.6, 1);
+  const seat = 0.6 * ramp(-y / BODY_RY, 0.2, 1);
+  const far = 0.4 * ramp(x / BODY_RX, 0.05, 0.75); // the side away from the light
+  const patch = Math.hypot(x / 0.29, (y + 0.05) / 0.33);
+  return {
+    shade: 1 - (1 - chin) * (1 - wings) * (1 - seat) * (1 - far),
+    belly: z > 0 ? 1 - ramp(patch, 0.88, 1.02) : 0,
+  };
+};
+const headPaint = (x: number, y: number, z: number): Paint => {
+  const toLight = (-0.5 * x) / HEAD_RX + (0.72 * y) / HEAD_RY + (0.48 * z) / HEAD_RZ;
+  return { shade: 0.6 * ramp(-toLight, -0.1, 0.95), lit: 0.42 * ramp(toLight, 0.45, 1) };
+};
+const wingPaint = (_x: number, y: number): Paint => ({ shade: 0.45 * ramp(y / 0.29, 0.2, 1), tips: ramp(-y / 0.29, 0.42, 0.62) });
+const wingTipPaint = (_x: number, y: number): Paint => ({ shade: 0.25, tips: ramp(-y, -0.02, 0.05) });
+const featherPaint = (_x: number, y: number): Paint => ({ shade: 0.55 * ramp(-y, -0.05, 0.18), tips: ramp(y, 0.06, 0.13) });
+
+// A colored light catching the edge away from the key light, drawn in the
+// shader so it hugs the silhouette from every angle.
+function addRim(mat: THREE.MeshPhysicalMaterial, color: string) {
+  const uRim = { value: new THREE.Color(color) };
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uRim = uRim;
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uRim;").replace(
+      "#include <opaque_fragment>",
+      `float rimEdge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+      float rimSide = smoothstep(0.1, 0.9, dot(normal, normalize(vec3(0.85, 0.35, -0.1))));
+      outgoingLight += uRim * smoothstep(0.4, 0.95, rimEdge) * rimSide;
+      #include <opaque_fragment>`,
+    );
+  };
+  mat.customProgramCacheKey = () => "bird-rim";
+}
 
 // A wing: one stubby paddle with two feather tips behind it. Hangs down from
 // its shoulder.
@@ -143,36 +183,39 @@ function makeWing(side: -1 | 1, mat: THREE.Material, paddle: THREE.BufferGeometr
 
 export function buildBird(look: BirdLook, softTex: THREE.Texture, track: Track): BirdFigure {
   const solid = (hex: string | number) => track(new THREE.MeshPhysicalMaterial({ ...VINYL, color: new THREE.Color(hex) }));
-  const deepMat = solid(look.deep);
-  const lightMat = solid(look.light);
+  // Every painted part shares this, and its color comes only from the paint.
+  const paint = painter(look.colors);
+  const bodyMat = solid(0xffffff);
+  bodyMat.vertexColors = true;
+  addRim(bodyMat, look.colors.rim);
   const tanMat = solid(TAN);
   const inkMat = track(new THREE.MeshStandardMaterial({ color: INK, roughness: 0.3 }));
   const lineMat = track(new THREE.MeshBasicMaterial({ color: INK }));
 
   const figure = new THREE.Group();
 
-  // Body: light on the left, deep on the right, a little wider at the seat.
+  // Body: a little wider at the seat.
   const bodyGeo = track(
-    blob(BODY_RX, BODY_RY, BODY_RZ, (v, h) => {
-      const w = 1 + 0.12 * Math.max(0, -h) - 0.1 * Math.max(0, h);
-      v.x *= w;
-      v.z *= w;
-    }),
+    paint(
+      blob(BODY_RX, BODY_RY, BODY_RZ, (v, h) => {
+        const w = 1 + 0.12 * Math.max(0, -h) - 0.1 * Math.max(0, h);
+        v.x *= w;
+        v.z *= w;
+      }),
+      bodyPaint,
+    ),
   );
-  const body = new THREE.Mesh(
-    bodyGeo,
-    track(twoTone(look.light, look.deep, BODY_RY, BODY_SPLIT, "mix(1.0, 0.72, smoothstep(0.1, 0.75, h))", "bird-body")),
-  );
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
   body.position.y = BODY_Y;
   figure.add(body);
 
   // Tail: three soft feathers behind, angled so they show past the hip.
-  const tailGeo = track(new THREE.CapsuleGeometry(0.085, 0.3, 6, 16));
+  const tailGeo = track(paint(new THREE.CapsuleGeometry(0.085, 0.3, 8, 18, 8), featherPaint));
   const tail = new THREE.Group();
   for (const turn of [-0.42, 0, 0.42]) {
     const pivot = new THREE.Group();
     pivot.rotation.z = turn;
-    const feather = new THREE.Mesh(tailGeo, deepMat);
+    const feather = new THREE.Mesh(tailGeo, bodyMat);
     feather.position.y = 0.24;
     feather.scale.z = 0.6;
     pivot.add(feather);
@@ -183,11 +226,11 @@ export function buildBird(look: BirdLook, softTex: THREE.Texture, track: Track):
   figure.add(tail);
 
   // Feet: a short leg and three round toes.
-  const legGeo = track(new THREE.CapsuleGeometry(0.115, 0.08, 6, 18));
+  const legGeo = track(paint(new THREE.CapsuleGeometry(0.115, 0.08, 6, 18), () => ({ shade: 0.6 })));
   const toeGeo = track(new THREE.SphereGeometry(0.075, 18, 14));
   const feet = ([-1, 1] as const).map((side) => {
     const foot = new THREE.Group();
-    const leg = new THREE.Mesh(legGeo, side < 0 ? lightMat : deepMat);
+    const leg = new THREE.Mesh(legGeo, bodyMat);
     leg.position.y = 0.13;
     foot.add(leg);
     for (const [i, x] of [-0.085, 0, 0.085].entries()) {
@@ -202,23 +245,26 @@ export function buildBird(look: BirdLook, softTex: THREE.Texture, track: Track):
     return foot;
   });
 
-  // Wings: each takes the tone of the body side it hangs from.
+  // Wings.
   const paddleGeo = track(
-    blob(0.13, 0.29, 0.09, (v, h) => {
-      v.x *= 1 - 0.22 * Math.max(0, h); // narrower at the shoulder
-    }),
+    paint(
+      blob(0.13, 0.29, 0.09, (v, h) => {
+        v.x *= 1 - 0.22 * Math.max(0, h); // narrower at the shoulder
+      }),
+      wingPaint,
+    ),
   );
-  const tipGeo = track(new THREE.CapsuleGeometry(0.058, 0.12, 6, 14));
-  const wingL = makeWing(-1, lightMat, paddleGeo, tipGeo);
-  const wingR = makeWing(1, deepMat, paddleGeo, tipGeo);
+  const tipGeo = track(paint(new THREE.CapsuleGeometry(0.058, 0.12, 8, 16, 6), wingTipPaint));
+  const wingL = makeWing(-1, bodyMat, paddleGeo, tipGeo);
+  const wingR = makeWing(1, bodyMat, paddleGeo, tipGeo);
   figure.add(wingL, wingR);
 
-  // Head: tones swapped, deep on the left.
+  // Head.
   const head = new THREE.Group();
   head.position.y = HEAD_Y;
   figure.add(head);
-  const headGeo = track(blob(HEAD_RX, HEAD_RY, HEAD_RZ));
-  head.add(new THREE.Mesh(headGeo, track(twoTone(look.deep, look.light, HEAD_RY, HEAD_SPLIT, "1.0", "bird-head"))));
+  const headGeo = track(paint(blob(HEAD_RX, HEAD_RY, HEAD_RZ), headPaint));
+  head.add(new THREE.Mesh(headGeo, bodyMat));
 
   if (look.headgear === "crest") {
     // A tuft of three feathers, swept back.
@@ -226,7 +272,7 @@ export function buildBird(look: BirdLook, softTex: THREE.Texture, track: Track):
     for (const [i, turn] of [0.62, 0.05, -0.52].entries()) {
       const pivot = new THREE.Group();
       pivot.rotation.z = turn;
-      const feather = new THREE.Mesh(tailGeo, i === 2 ? lightMat : deepMat);
+      const feather = new THREE.Mesh(tailGeo, bodyMat);
       feather.scale.set(1, i === 1 ? 0.95 : 0.74, 0.8);
       feather.position.y = i === 1 ? 0.17 : 0.12;
       pivot.add(feather);
@@ -237,9 +283,9 @@ export function buildBird(look: BirdLook, softTex: THREE.Texture, track: Track):
     head.add(crest);
   } else {
     const antenna = new THREE.Group();
-    const stem = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.024, 0.14, 4, 10)), deepMat);
+    const stem = new THREE.Mesh(track(paint(new THREE.CapsuleGeometry(0.024, 0.14, 4, 10), () => ({ shade: 0.3 }))), bodyMat);
     stem.position.y = 0.06;
-    const ball = new THREE.Mesh(track(new THREE.SphereGeometry(0.075, 20, 16)), deepMat);
+    const ball = new THREE.Mesh(track(paint(new THREE.SphereGeometry(0.075, 20, 16), () => ({ tips: 1 }))), bodyMat);
     ball.position.y = 0.19;
     antenna.add(stem, ball);
     antenna.position.set(0, HEAD_RY - 0.02, 0);
@@ -252,7 +298,7 @@ export function buildBird(look: BirdLook, softTex: THREE.Texture, track: Track):
 
   // Dot eyes, with a happy arc that takes their place when pleased.
   const eyeGeo = track(new THREE.SphereGeometry(EYE_R, 24, 18));
-  const glintGeo = track(new THREE.SphereGeometry(EYE_R * 0.26, 10, 8));
+  const glintGeo = track(new THREE.SphereGeometry(EYE_R * 0.3, 10, 8));
   const glintMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
   const arcGeo = track(
     new THREE.TubeGeometry(
@@ -274,7 +320,10 @@ export function buildBird(look: BirdLook, softTex: THREE.Texture, track: Track):
     const glint = new THREE.Mesh(glintGeo, glintMat);
     glint.position.set(-0.02, 0.032, 0.028);
     glint.scale.z = 0.4;
-    open.add(dot, glint);
+    const bounce = new THREE.Mesh(glintGeo, glintMat); // a second, smaller catch of light
+    bounce.position.set(0.026, -0.034, 0.024);
+    bounce.scale.set(0.5, 0.5, 0.3);
+    open.add(dot, glint, bounce);
     const arc = new THREE.Mesh(arcGeo, lineMat);
     arc.position.z = 0.02;
     arc.visible = false;
@@ -338,11 +387,20 @@ export function buildBird(look: BirdLook, softTex: THREE.Texture, track: Track):
   face.add(mouth);
 
   for (const side of [-1, 1] as const) {
-    const cheek = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: softTex, color: CHEEK, transparent: true, opacity: 0.4, depthWrite: false })));
+    const cheek = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: softTex, color: CHEEK, transparent: true, opacity: 0.6, depthWrite: false })));
     cheek.position.set(side * 0.42, EYE_Y - 0.15, headSurfaceZ(0.42, EYE_Y - 0.15) + 0.04);
     cheek.scale.set(0.24, 0.17, 1);
     face.add(cheek);
   }
+
+  // Solid parts shade each other: the head over the body, the wings over its
+  // sides, the glasses and beak over the face.
+  figure.traverse((o) => {
+    if (o instanceof THREE.Mesh && !(o.material instanceof THREE.MeshBasicMaterial)) {
+      o.castShadow = o.material !== inkMat;
+      o.receiveShadow = true;
+    }
+  });
 
   return { figure, head, face, wingL, wingR, tail, feet, eyes, mouth };
 }

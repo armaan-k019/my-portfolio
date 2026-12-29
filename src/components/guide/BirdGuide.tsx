@@ -38,11 +38,15 @@ type Bird = { id: BirdId; tuning: Partial<BotTuning> };
 // The birds stay in their corner: a short, slow shuffle in place, nothing that
 // crosses the page.
 const STAY_PUT: Partial<BotTuning> = { wanderRadius: 0.25, waddleSpeed: 0.7 };
+// Mainly green and mainly purple. Shadows lean cool and highlights lean warm,
+// which is what keeps them round at this size.
+const MUNINN: BotTuning["colors"] = { body: "#2FA66C", shade: "#0B5563", lit: "#8FE388", belly: "#FFF0B8", tips: "#D5EB6A", rim: "#4FE0C4" };
+const HUGINN: BotTuning["colors"] = { body: "#8A62DC", shade: "#35219A", lit: "#D3A6FA", belly: "#FBE0F1", tips: "#F7A3CE", rim: "#F07FD8" };
 // Memory sits on the left, thought on the right next to the chat. Tunings are
 // module constants so the bird does not re-apply them on every render.
 const BIRDS: Bird[] = [
-  { id: "memory", tuning: { bodyColor: "#2E9968", lightColor: "#B8ECCD", profile: "playful", headgear: "crest", build: 0.94, eyeSize: 1.08, headTilt: 0.07, ...STAY_PUT } },
-  { id: "thought", tuning: { bodyColor: "#8463D4", lightColor: "#D8CAFB", profile: "curious", glasses: true, build: 1.06, headTilt: -0.06, ...STAY_PUT } },
+  { id: "memory", tuning: { colors: MUNINN, profile: "playful", headgear: "crest", build: 0.94, eyeSize: 1.08, headTilt: 0.07, ...STAY_PUT } },
+  { id: "thought", tuning: { colors: HUGINN, profile: "curious", glasses: true, build: 1.06, headTilt: -0.06, ...STAY_PUT } },
 ];
 // Speaker label colors, darker than the bodies so they read on the bubble.
 const LABEL_CLASS: Record<BirdId, string> = { thought: "text-[#5B3BA3]", memory: "text-[#1F6B48]" };
@@ -50,6 +54,20 @@ const other = (b: BirdId): BirdId => (b === "thought" ? "memory" : "thought");
 
 // Three.js loads only once the birds are actually shown.
 const GuideBird3D = dynamic(() => import("./GuideBird3D").then((m) => m.GuideBird3D), { ssr: false });
+
+// The Illoca demo keeps the birds it has always had: that page stays exactly as
+// it is, so restyling the birds must not reach it. `classic/` is their earlier
+// code, unchanged. Delete it and this block if that page may ever follow.
+const ClassicBird3D = dynamic(() => import("./classic/GuideBird3D").then((m) => m.GuideBird3D), { ssr: false });
+const CLASSIC_COLORS = {
+  memory: { bodyColor: "#2E9968", lightColor: "#B8ECCD" },
+  thought: { bodyColor: "#8463D4", lightColor: "#D8CAFB" },
+};
+const CLASSIC_TUNING = {
+  memory: { ...BIRDS[0].tuning, ...CLASSIC_COLORS.memory },
+  thought: { ...BIRDS[1].tuning, ...CLASSIC_COLORS.thought },
+};
+const keepsClassicBirds = (path: string) => path === "/demos/illoca" || path.startsWith("/demos/illoca/");
 
 const SUGGESTIONS = [
   "How can I get in contact with Armaan?",
@@ -467,24 +485,30 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
         >
           &times;
         </button>
-        {BIRDS.map((b, i) => (
-          <div
-            key={b.id}
-            className="pointer-events-auto"
-            style={i > 0 ? { marginLeft: -size * BIRD_OVERLAP_FRACTION } : undefined}
-          >
-            <GuideBird3D
-              state={birdState}
-              size={size}
-              tuning={b.tuning}
-              onClick={toggleOpen}
-              title={open ? "Close the guide" : `${BIRD_NAMES[b.id]}: ask us about Armaan`}
-              registerApi={(api) => {
-                apiRef.current[b.id] = api;
-              }}
-            />
-          </div>
-        ))}
+        {BIRDS.map((b, i) => {
+          const shared = {
+            state: birdState,
+            size,
+            onClick: toggleOpen,
+            title: open ? "Close the guide" : `${BIRD_NAMES[b.id]}: ask us about Armaan`,
+            registerApi: (api: BotApi | null) => {
+              apiRef.current[b.id] = api;
+            },
+          };
+          return (
+            <div
+              key={b.id}
+              className="pointer-events-auto"
+              style={i > 0 ? { marginLeft: -size * BIRD_OVERLAP_FRACTION } : undefined}
+            >
+              {keepsClassicBirds(pathname) ? (
+                <ClassicBird3D {...shared} tuning={CLASSIC_TUNING[b.id]} />
+              ) : (
+                <GuideBird3D {...shared} tuning={b.tuning} />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

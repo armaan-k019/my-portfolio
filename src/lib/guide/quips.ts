@@ -63,7 +63,7 @@ export const QUIPS: Quip[] = [
   { text: "I blink every three to six seconds. It is in my source code. I did not choose this." },
   { text: "Squash and stretch is not a workout plan. Or is it." },
   { who: "thought", text: "Fun fact: I am rendered in real time. Every frame of me is a fresh frame of me." },
-  { text: "Do not tell anyone, but my lighter half is just very confident paint." },
+  { text: "Do not tell anyone, but this is my natural color. Probably." },
   { text: "I would fly, but I was rigged by an architect. Structural concerns." },
   { text: "Hello from the bottom right corner. Lovely down here. Great views of your scroll bar." },
   { text: "My beak is mostly for emphasis." },
