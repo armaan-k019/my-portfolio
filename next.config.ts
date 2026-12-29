@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
         destination: "/projects/datum",
         permanent: true,
       },
-      // The live lab replaces the old snapshot page at /lab.
+      // The lab is its own deploy; /lab is kept for old links.
       {
         source: "/lab",
         destination: "https://lab.armaankazi.com",
