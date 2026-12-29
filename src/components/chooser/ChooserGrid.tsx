@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Site } from "../../../content/sites";
+import WorldBackdrop from "./world/WorldBackdrop";
 
 export interface Tile {
   site: Site;
@@ -13,8 +14,8 @@ export interface Tile {
   surface: string;
 }
 
-// A dark drafting stage with a light that follows the pointer, and four square
-// tiles in a 2x2 grid at its center. Hovering a tile dims the other three and
+// A point built world (WorldBackdrop) fills the stage, and four square tiles
+// stand in a 2x2 grid at its center. Hovering a tile dims the other three and
 // shows that site's line under the grid.
 export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
   const [active, setActive] = useState<number | null>(null);
@@ -27,36 +28,19 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(null), 2400);
   };
-  const stageRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
-
-  const onMove = (e: React.PointerEvent) => {
-    const el = stageRef.current;
-    if (!el || reduce) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--lx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--ly", `${e.clientY - r.top}px`);
-  };
 
   const caption = active === null ? null : tiles[active].site;
 
   return (
     <div
-      ref={stageRef}
-      onPointerMove={onMove}
-      className="relative flex-1 flex flex-col items-center justify-center px-4 pt-24 pb-10 md:pt-28 overflow-hidden"
-      style={{
-        backgroundColor: "#0F1A12",
-        backgroundImage: [
-          "radial-gradient(600px circle at var(--lx, 50%) var(--ly, 40%), rgba(212, 169, 106, 0.10), transparent 60%)",
-          "linear-gradient(rgba(239, 244, 239, 0.045) 1px, transparent 1px)",
-          "linear-gradient(90deg, rgba(239, 244, 239, 0.045) 1px, transparent 1px)",
-        ].join(", "),
-        backgroundSize: "auto, 32px 32px, 32px 32px",
-      }}
+      data-stage
+      // The same air the world fades into, so nothing jumps when it arrives.
+      className="relative flex-1 flex flex-col items-center justify-center px-4 pt-24 pb-6 md:pt-28 overflow-hidden bg-[linear-gradient(180deg,#DEEAE5,#F7FAF5_52%,#F8FBF5)]"
     >
       <div
-        className="grid grid-cols-2 gap-3 md:gap-5 [--s:min(44vw,38vh)] md:[--s:min(34vw,36vh)]"
+        data-tiles
+        className="relative z-10 grid grid-cols-2 gap-3 md:gap-5 [--s:min(44vw,38vh)] md:[--s:min(34vw,36vh)]"
         onMouseLeave={() => setActive(null)}
       >
         {tiles.map((t, i) => (
@@ -66,11 +50,11 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
             // during SSR), so hydration matches; reduced motion jumps straight to
             // the end state instead of skipping the initial one.
             initial={{ opacity: 0, y: 24, scale: 0.97 }}
-            animate={{ opacity: active === null || active === i ? 1 : 0.45, y: 0, scale: active === i ? 1.02 : 1 }}
+            animate={{ opacity: 1, y: 0, scale: active === i ? 1.02 : 1 }}
             transition={reduce ? { duration: 0 } : { duration: active === null ? 0.9 : 0.4, delay: active === null ? 0.15 + i * 0.12 : 0, ease: [0.16, 1, 0.3, 1] }}
             onMouseEnter={() => setActive(i)}
             onFocus={() => setActive(i)}
-            className={`group relative overflow-hidden w-[var(--s)] h-[var(--s)] ring-1 ring-white/10 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)] ${t.surface}`}
+            className={`group relative overflow-hidden w-[var(--s)] h-[var(--s)] ring-1 ring-ink/10 shadow-[0_2px_6px_rgba(22,36,26,0.12),0_30px_60px_-20px_rgba(22,36,26,0.5)] ${t.surface}`}
           >
             <div className="absolute inset-0">{t.visual}</div>
             {t.dark && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 z-[15] bg-gradient-to-t from-[#121A16] to-transparent" />}
@@ -96,6 +80,9 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
                 <p className={`meta mt-1.5 hidden md:block ${t.dark ? "!text-[#98A69C]" : ""}`}>{t.site.note}</p>
               </div>
             </div>
+            {/* The other tiles recede into the same haze as the world behind them.
+                They stay opaque, so their names never sit on moving stone. */}
+            <div aria-hidden className={`pointer-events-none absolute inset-0 z-20 bg-[#F3F7F1] transition-opacity duration-500 ${active === null || active === i ? "opacity-0" : "opacity-45"}`} />
             {t.site.building ? (
               <>
                 <button
@@ -129,9 +116,13 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
           </motion.section>
         ))}
       </div>
-      <p className="mt-8 h-12 max-w-md text-center text-sm leading-relaxed text-[#C2CCC4]" aria-live="polite">
-        {caption ? caption.blurb : <span className="eyebrow !text-tan">Choose a site</span>}
+      <p className="relative z-10 mt-4 flex h-12 max-w-md items-start justify-center text-center text-sm leading-relaxed text-ink" aria-live="polite">
+        <span className="bg-paper/90 px-3 py-1.5">
+          {caption ? caption.blurb : <span className="eyebrow !text-ink">Choose a site</span>}
+        </span>
       </p>
+      {/* Behind the tiles, but after them in the tab order. */}
+      <WorldBackdrop />
     </div>
   );
 }
