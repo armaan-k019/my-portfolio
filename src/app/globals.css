@@ -21,7 +21,7 @@
   --color-line: rgba(45, 90, 39, 0.10);
 
   /* ── Type ───────────────────────────────────────────────────────────────── */
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-fraunces), "Fraunces", "Iowan Old Style", Georgia, serif;
   --font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
 }
@@ -61,10 +61,9 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  font-feature-settings: "kern", "liga", "calt", "cv05", "ss01";
 }
 
-.tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.tnum { font-variant-numeric: tabular-nums; }
 
 ::selection {
   background: rgba(45, 90, 39, 0.16);
@@ -115,6 +114,30 @@ body {
   letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
   color: var(--color-terracotta);
+}
+
+/* The header's links. */
+.nav-label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ── Plain type ──────────────────────────────────────────────────────────── */
+/* The Website section (PlainType.tsx marks its pages) is one family, Inter.
+   The labels above are drawn for a monospace: small, and tracked wide. In a
+   sans that reads as gappy, so here they are larger and set close. */
+html:has(.plain-type) {
+  --font-fraunces: var(--font-inter);
+  --font-plex-mono: var(--font-inter);
+  .font-mono { letter-spacing: 0.01em; }
+  .eyebrow { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .meta { font-size: 0.8125rem; letter-spacing: 0; }
+  .coord { font-size: 0.75rem; letter-spacing: 0; }
+  .nav-label { font-size: 0.875rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .display-lg { letter-spacing: -0.028em; }
+  :is(.display-lg, .display-md) { font-weight: 600; }
 }
 
 /* Thin ruled divider with a tipped accent, replaces chunky bars. */

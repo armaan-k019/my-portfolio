@@ -2,12 +2,13 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getResearchEntries, getResearchEntry } from "@/lib/mdx";
 import { MDXRemote } from "next-mdx-remote/rsc";
+import { Authors, PaperLinks } from "@/components/PaperFacts";
 
 export function generateStaticParams() {
   return getResearchEntries().map((e) => ({ slug: e.slug }));
 }
 
-// A search-result-length description from the abstract.
+// A search-result-length description from the summary.
 function summarize(text: string, max = 200): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
@@ -47,18 +48,14 @@ export default async function ResearchPage({ params }: { params: Promise<{ slug:
               <span className="text-sm text-brown-light">{entry.status}</span>
             )}
           </div>
-          {entry.authors && (
-            <p className="text-xs text-brown-light mt-2">
-              <span className="font-semibold text-brown">Authors:</span> {entry.authors}
-            </p>
-          )}
-          {entry.preview && (
-            <p className="mt-3 text-brown-light text-sm italic">{entry.preview}</p>
-          )}
+          {entry.authors && <Authors names={entry.authors} className="text-brown-light leading-relaxed mt-3" />}
+          {entry.conferenceDates && <p className="meta mt-2">{entry.conferenceDates}</p>}
         </header>
         <div className="prose">
+          {entry.preview && <p>{entry.preview}</p>}
           <MDXRemote source={entry.content} />
         </div>
+        <PaperLinks entry={entry} />
         {entry.keywords && (
           <p className="text-xs text-brown-light mt-6">
             <span className="font-semibold text-brown">Keywords:</span> {entry.keywords}
@@ -67,9 +64,6 @@ export default async function ResearchPage({ params }: { params: Promise<{ slug:
         {entry.footer && (
           <div className="border-t border-tan/30 pt-4 mt-6">
             <p className="text-xs text-brown-light italic">{entry.footer}</p>
-            {entry.conferenceDates && (
-              <p className="text-xs text-brown-light mt-1">{entry.conferenceDates}</p>
-            )}
           </div>
         )}
       </article>

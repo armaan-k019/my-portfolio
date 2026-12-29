@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { sites } from "../../content/sites";
 import ChooserGrid, { type Tile } from "@/components/chooser/ChooserGrid";
 import SectionCut from "@/components/section-cut/SectionCut";
-import DraftingSheet from "@/components/chooser/DraftingSheet";
+import PopUpBook from "@/components/chooser/popup/PopUpBook";
 import LabField from "@/components/chooser/LabField";
 import SkillsGraph, { type SkillsGraphData } from "@/components/chooser/SkillsGraph";
 import { labFieldData } from "@/lib/corvid";
@@ -50,7 +50,7 @@ export default async function Chooser() {
           <SectionCut />
         </div>
       ), dark: false, surface: "bg-paper/55" },
-    { site: portfolio, visual: <DraftingSheet />, dark: false, surface: "bg-[#F7F2E8]/55" },
+    { site: portfolio, visual: <PopUpBook />, dark: false, surface: "bg-[#F7F2E8]/55" },
     { site: lab, visual: <LabField data={labFieldData()} />, dark: false, surface: "bg-[#F4F8F1]/55" },
     { site: workflow, visual: graph ? <SkillsGraph data={graph} /> : null, dark: false, surface: "bg-white/55" },
   ];

@@ -17,8 +17,8 @@ export default function Footer() {
   return (
     <footer className="bg-[#16241A]">
       <div className="max-w-5xl mx-auto px-6 py-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <p className="font-mono text-[10px] tracking-wide text-white/60 tnum">
-          &copy; {new Date().getFullYear()} ARMAAN KAZI
+        <p className="meta" style={{ color: "rgba(255, 255, 255, 0.6)" }}>
+          &copy; {new Date().getFullYear()} Armaan Kazi
         </p>
         <nav className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
           {links.map((l) => (

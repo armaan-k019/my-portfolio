@@ -1,5 +1,5 @@
 import { loadSkillGraph, SKILLS_REPO_URL, type SkillKind, type SkillNode } from "@/lib/skills-graph";
-import SkillsConstellation from "@/components/setup/SkillsConstellation";
+import SkillsWeb from "@/components/setup/SkillsWeb";
 
 export const metadata = { title: "Setup | Armaan Kazi" };
 
@@ -58,7 +58,7 @@ export default async function SetupPage() {
 
       {graph ? (
         <>
-          <SkillsConstellation graph={graph} />
+          <SkillsWeb graph={graph} />
 
           <section className="mt-20">
             <h2 className="font-display display-md font-semibold text-ink">Index</h2>

@@ -8,19 +8,21 @@ export const SKILLS_REPO_URL = "https://github.com/armaan-k019/ark-skills";
 
 export type SkillKind = "skill" | "agent" | "hook";
 
-// One luminous color per family, used by the graph and the index alike.
-// Families ark-skills adds later take the next unused color in FALLBACK.
+// One color per family, used by the web and the index alike. Families
+// ark-skills adds later take the next unused color in FALLBACK.
 const FAMILY_COLOR: Record<string, string> = {
-  "build-discipline": "#7DD3FC",
-  "review-and-honesty": "#C4B5FD",
-  research: "#5EEAD4",
-  "skill-management": "#FDA4AF",
-  domain: "#F0ABFC",
-  vendored: "#94A3B8",
-  agents: "#F5B342",
-  hooks: "#4ADE80",
+  "build-discipline": "#2F7FD6",
+  "review-and-honesty": "#7D5BE0",
+  research: "#0E9C8C",
+  "skill-management": "#EE6352",
+  domain: "#D6499A",
+  "site-work": "#F0902A",
+  learning: "#DDB20E",
+  vendored: "#7B8B96",
+  agents: "#A8552B",
+  hooks: "#3C9A4C",
 };
-const FALLBACK = ["#93C5FD", "#FCA5A5", "#A5B4FC", "#FDE68A", "#99F6E4", "#D8B4FE"];
+const FALLBACK = ["#4C62C9", "#C23B6B", "#6E9E1F", "#1F8FB0", "#9A6BC9", "#B8862A"];
 
 export interface SkillNode {
   id: string;
@@ -91,6 +93,7 @@ function parse(g: unknown): SkillGraph | null {
       evalStatus: str(n.eval_status),
     });
   }
+  if (!nodes.length) return null;
   const nodeIds = new Set(nodes.map((n) => n.id));
 
   const edges: SkillEdge[] = [];

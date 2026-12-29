@@ -38,7 +38,7 @@ Prompts and their JSON response contracts are inline in the route files. Several
 
 ### Styling
 
-Tailwind v4 with an `@theme inline` block at the top of `src/app/globals.css`. Design tokens and shared primitives live there, not in a config file. The aesthetic is elevated architectural: Fraunces as the display serif (`.font-display`, `.display-xl/lg/md`), IBM Plex Mono as the metadata layer (`.eyebrow`, `.meta`, `.coord`), Inter for body. Reuse the existing primitives (`.card`, `.eyebrow`, `.rule`, `.hairline`, `.tick-rule`, `.prose`) rather than inventing new one off classes.
+Tailwind v4 with an `@theme inline` block at the top of `src/app/globals.css`. Design tokens and shared primitives live there, not in a config file. The aesthetic is elevated architectural: Fraunces as the display serif (`.font-display`, `.display-xl/lg/md`), IBM Plex Mono as the metadata layer (`.eyebrow`, `.meta`, `.coord`, `.nav-label`), Inter for body. The Website section is Inter throughout: `PlainType.tsx` marks its pages and the "Plain type" block in `globals.css` sets the label sizes and spacing for a sans, so use those classes rather than one off sizes and tracking. Reuse the existing primitives (`.card`, `.eyebrow`, `.rule`, `.hairline`, `.tick-rule`, `.prose`) rather than inventing new one off classes.
 
 `src/app/layout.tsx` wraps every page in `Navbar`, `Footer`, `PlainType`, and `BirdGuide`. Changes there affect every route.
 
