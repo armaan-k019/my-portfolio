@@ -15,7 +15,6 @@ export interface LabFieldData {
   links: [from: number, to: number][]; // only between different fields
 }
 
-const GROUND = "244, 248, 241"; // what the far side sinks into
 const TILT = 0.12;
 const SWAY = 0.55;       // radians either side of the map's widest face
 const SWAY_MS = 46_000;  // one full sway
@@ -109,12 +108,7 @@ export default function LabField({ data }: { data: LabFieldData }) {
       });
       const unit = Math.max(0.75, Math.min(w, h) / 320);
 
-      const ground = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.75);
-      ground.addColorStop(0, "#FFFFFF");
-      ground.addColorStop(0.5, `rgb(${GROUND})`);
-      ground.addColorStop(1, "#E6EFE1");
-      ctx.fillStyle = ground;
-      ctx.fillRect(0, 0, w, h);
+      ctx.clearRect(0, 0, w, h); // the tile's own surface is the ground
 
       points.forEach(([, , , c], i) => {
         const r = (8 + near[i] * 8) * unit;
@@ -165,10 +159,12 @@ export default function LabField({ data }: { data: LabFieldData }) {
 
       // The foot fades out under the tile's title.
       const fade = ctx.createLinearGradient(0, h * 0.6, 0, h * 0.9);
-      fade.addColorStop(0, `rgba(${GROUND}, 0)`);
-      fade.addColorStop(1, `rgba(${GROUND}, 0.94)`);
+      fade.addColorStop(0, "rgba(0, 0, 0, 0)");
+      fade.addColorStop(1, "rgba(0, 0, 0, 0.94)");
+      ctx.globalCompositeOperation = "destination-out";
       ctx.fillStyle = fade;
       ctx.fillRect(0, h * 0.6, w, h * 0.4);
+      ctx.globalCompositeOperation = "source-over";
     };
 
     const step = (t: number) => {

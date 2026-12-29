@@ -49,17 +49,17 @@ export default async function Chooser() {
         <div className="absolute inset-x-0 top-0 bottom-12 md:bottom-16 [&_dl]:hidden [&_[data-hint]]:hidden [&_[data-wash]]:hidden [&>div]:absolute [&>div]:inset-0 [&>div>div:first-child]:absolute [&>div>div:first-child]:inset-0 [&>div>div:first-child]:h-auto">
           <SectionCut />
         </div>
-      ), dark: false, surface: "bg-[var(--color-paper)]" },
-    { site: portfolio, visual: <DraftingSheet />, dark: false, surface: "bg-[#F7F2E8]" },
-    { site: lab, visual: <LabField data={labFieldData()} />, dark: false, surface: "bg-[#F4F8F1]" },
-    { site: workflow, visual: graph ? <SkillsGraph data={graph} /> : null, dark: false, surface: "bg-white" },
+      ), dark: false, surface: "bg-paper/55" },
+    { site: portfolio, visual: <DraftingSheet />, dark: false, surface: "bg-[#F7F2E8]/55" },
+    { site: lab, visual: <LabField data={labFieldData()} />, dark: false, surface: "bg-[#F4F8F1]/55" },
+    { site: workflow, visual: graph ? <SkillsGraph data={graph} /> : null, dark: false, surface: "bg-white/55" },
   ];
 
   return (
     <div className="-mt-16 flex flex-col min-h-screen">
       <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-center gap-3 pt-6 md:pt-8">
-        <SignatureMark bold size="h-14 w-[118px] md:h-[68px] md:w-[142px]" className="bg-tan-light" />
-        <span className="font-display text-[17px] font-semibold text-[#EFF4EF] tracking-tight">Armaan Kazi</span>
+        <SignatureMark bold size="h-14 w-[118px] md:h-[68px] md:w-[142px]" className="bg-darkblue" />
+        <span className="font-display text-[17px] font-semibold text-darkblue tracking-tight">Armaan Kazi</span>
       </header>
       <ChooserGrid tiles={tiles} />
     </div>
