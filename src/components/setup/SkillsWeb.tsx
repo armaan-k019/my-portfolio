@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SkillGraph, SkillNode } from "@/lib/skills-graph";
 import { SKILLS_REPO_URL } from "@/lib/skills-graph";
+import { SPIDER_FULL_NAME, SPIDER_NAME } from "@/lib/guide/quips";
 import type { Focus, WebScene } from "./web-scene";
 
 // The ark-skills graph as a spider's web in the morning: every skill, agent,
 // and hook is a dewdrop, every colored thread a reference from one file to
 // another. Pull a drop and the ones it is tied to move with it; pick one and
-// the spider walks there along the references. The panel beside it reads out
+// Nansi the spider walks there along the references. The panel beside it reads out
 // what the drop is. three.js and the scene load only when this mounts.
 
 const KIND_LABEL: Record<SkillNode["kind"], string> = { skill: "Skill", agent: "Subagent", hook: "Hook" };
@@ -105,7 +106,7 @@ export default function SkillsWeb({ graph }: { graph: SkillGraph }) {
             <p className="pointer-events-none bg-paper/75 px-2.5 py-1.5">
               <span className="sm:hidden">{reduced ? "Tap a drop" : "Tap a drop, or hold and pull"}</span>
               <span className="hidden sm:inline">
-                {reduced ? "Click a drop · drag the air to look around" : "Pull a drop · click one to send the spider · drag the air to look around"}
+                {reduced ? "Click a drop · drag the air to look around" : "Pull a drop · click one to send Nansi · drag the air to look around"}
               </span>
             </p>
           </div>
@@ -156,7 +157,7 @@ export default function SkillsWeb({ graph }: { graph: SkillGraph }) {
               })}
             </ul>
             <p className="mt-5 text-sm leading-relaxed text-brown-light">
-              The best connected hang nearest the middle, and a longer file makes a bigger drop.
+              The best connected hang nearest the middle, and a longer file makes a bigger drop. {SPIDER_FULL_NAME}, {SPIDER_NAME} for short, walks the references to whatever you pick.
             </p>
           </div>
         )}

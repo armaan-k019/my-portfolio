@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import * as THREE from "three";
 import { buildBird, HEAD_Y, type BirdColors } from "./birdModel";
+import { makeSoftTexture, makeStudio } from "./toy";
 
 // The guide's mood, driven by the chat: idle between turns, thinking while a
 // question is in flight, success when an answer lands, error when it fails.
@@ -402,48 +403,6 @@ function mulberry32(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-// Soft radial texture (shadow, cheeks, sparkles, thought dots, error cloud).
-function makeSoftTexture(): THREE.CanvasTexture {
-  const size = 128;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, "rgba(255,255,255,1)");
-  g.addColorStop(0.4, "rgba(255,255,255,0.5)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-// What the glossy skin reflects: a dim room with a softbox up on the left, a
-// strip light on the right, and the bird's own shade on the floor.
-function makeStudio(renderer: THREE.WebGLRenderer, colors: BirdColors): THREE.WebGLRenderTarget {
-  const studio = new THREE.Scene();
-  const made: { dispose(): void }[] = [];
-  const add = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, power: number, at: [number, number, number]) => {
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(...at);
-    if (at.some(Boolean)) mesh.lookAt(0, 0, 0);
-    studio.add(mesh);
-    made.push(geo, mat);
-  };
-  add(new THREE.SphereGeometry(12, 24, 16), 0xe8eef2, 0.45, [0, 0, 0]);
-  add(new THREE.CircleGeometry(1.7, 32), 0xfff6e8, 14, [-3, 4.2, 4]);
-  add(new THREE.PlaneGeometry(0.9, 4), colors.rim, 5, [5, 1.5, 0.5]);
-  add(new THREE.CircleGeometry(9, 32), colors.shade, 0.8, [0, -4, 0]);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const target = pmrem.fromScene(studio, 0.03);
-  pmrem.dispose();
-  for (const d of made) d.dispose();
-  return target;
 }
 
 // The same bird as a flat drawing, for browsers without WebGL.

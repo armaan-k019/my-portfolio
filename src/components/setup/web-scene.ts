@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { SkillGraph } from "@/lib/skills-graph";
 import { funnel, layoutWeb, REACH, rng } from "./web-layout";
+import { SPIDER_LINES, SPIDER_NAME } from "@/lib/guide/quips";
 import { makeSpider } from "./web-spider";
 import { loadHall, springing, type Opening } from "./web-world";
 import {
@@ -170,13 +171,13 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   rig.add(drops);
   trash.push(drops);
 
-  // ── The spider ────────────────────────────────────────────────────────────
-  rig.add(new THREE.HemisphereLight(0xffffff, 0x9fb59a, 2.0));
-  const sunLight = new THREE.DirectionalLight(0xfff3d6, 2.6);
-  sunLight.position.set(6, 9, 10);
-  rig.add(sunLight);
-  const spider = makeSpider(tall ? 0.72 : 0.62);
-  spider.group.traverse((o) => { o.renderOrder = 5; });
+  // ── Nansi ─────────────────────────────────────────────────────────────────
+  // Lit and toned as the guide birds are; nothing else in the scene takes light.
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const NANSI = tall ? 0.66 : 0.56;
+  const spider = makeSpider(renderer, NANSI);
   rig.add(spider.group);
   trash.push(spider);
   let perch = hub, walk: { path: { node: number; edge: number }[]; step: number; u: number; pace: number } | null = null, rest = 3.5;
@@ -345,11 +346,37 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     }
     return best;
   };
-  const onSpider = (x: number, y: number) => {
-    const [a, b] = project(spider.group.position);
-    return Math.hypot(a - x, b - y) < 24;
+  // Nansi is small, so a finger gets some room around it. Where a drop is under
+  // the pointer too, whichever of them is nearer has it.
+  const under = (x: number, y: number, touch: boolean): { drop: number; nansi: boolean } => {
+    const away = (p: THREE.Vector3) => { const [a, b] = project(p); return Math.hypot(a - x, b - y); };
+    const drop = pick(x, y, touch), d = away(spider.group.position);
+    const nansi = d <= (touch ? 26 : 20) && (drop < 0 || d < away(now[drop]));
+    return { drop: nansi ? -1 : drop, nansi };
   };
-  let down: { x: number; y: number; node: number } | null = null, hold: ReturnType<typeof setTimeout> | undefined;
+  // What Nansi says, in the birds' bubble: an introduction once the hall is up,
+  // the same when pointed at, and something else each time it is clicked.
+  const bubble = document.createElement("div");
+  bubble.className = "absolute left-0 top-0 z-10 w-max max-w-[210px] rounded-2xl border border-ink/10 bg-paper/95 px-3 py-1.5 text-[12.5px] leading-snug text-ink shadow-sm transition-opacity duration-300";
+  const who = document.createElement("span"), words = document.createElement("span");
+  who.className = "block font-mono text-[10px] uppercase tracking-wider text-[#A3440F]";
+  who.textContent = SPIDER_NAME;
+  words.className = "block text-balance";
+  // The tail points down at Nansi, as theirs do; under its feet there is none.
+  const tail = document.createElement("span");
+  tail.className = "absolute -bottom-1.5 -ml-1.5 h-3 w-3 rotate-45 border-b border-r border-ink/10 bg-paper";
+  bubble.append(who, words, tail);
+  bubble.style.opacity = "0";
+  overlay.appendChild(bubble);
+  let talk = 0, met = false, told = 0, pointed = false;
+  const say = (i: number, seconds: number) => { words.textContent = SPIDER_LINES[i]; talk = seconds; };
+  const greet = () => { say(0, 4.5); if (!opt.reduced) spider.wave(); };
+  const pointer = { x: 0, y: 0, on: false };
+  const point = (yes: boolean) => {
+    if (yes && !pointed && talk <= 0) greet();
+    pointed = yes;
+  };
+  let down: { x: number; y: number; node: number; nansi: boolean } | null = null, hold: ReturnType<typeof setTimeout> | undefined;
   const drag = (e: PointerEvent) => {
     if (!held || !down) return;
     const r = el.getBoundingClientRect();
@@ -364,8 +391,10 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     if (held) return drag(e);
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) clearTimeout(hold);
     if (e.pointerType !== "mouse" || down) return;
-    const [x, y] = local(e), i = pick(x, y, false);
-    el.style.cursor = i >= 0 || onSpider(x, y) ? "pointer" : "grab";
+    const [x, y] = local(e), { drop: i, nansi: over } = under(x, y, false);
+    Object.assign(pointer, { x, y, on: true });
+    point(over);
+    el.style.cursor = i >= 0 || over ? "pointer" : "grab";
     const id = i >= 0 ? nodes[i].id : null;
     if (id !== focus.hovered) { if (i >= 0) pluck(i, 0.22); opt.onHover(id); }
   };
@@ -378,8 +407,8 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   // finger has to rest on it a moment first, so a swipe still scrolls the page.
   const onDown = (e: PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
-    const [x, y] = local(e), i = pick(x, y, e.pointerType !== "mouse");
-    down = { x: e.clientX, y: e.clientY, node: i };
+    const [x, y] = local(e), { drop: i, nansi } = under(x, y, e.pointerType !== "mouse");
+    down = { x: e.clientX, y: e.clientY, node: i, nansi };
     if (i >= 0 && !opt.reduced) {
       if (e.pointerType === "mouse") {
         // So letting go outside the web still lets go. Touch does this itself.
@@ -404,12 +433,18 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     controls.enabled = true;
     el.style.cursor = "grab";
     if (!was || e.type === "pointercancel" || Math.hypot(e.clientX - was.x, e.clientY - was.y) > 6) return;
-    const [x, y] = local(e);
-    if (was.node < 0 && onSpider(x, y)) return opt.reduced ? undefined : spider.hop();
+    if (was.nansi) {
+      // The introduction once, then the other lines in turn, however often it
+      // is greeted in between.
+      say(met ? 1 + (told++ % (SPIDER_LINES.length - 1)) : 0, 4.5);
+      met = true;
+      if (!opt.reduced) spider.hop();
+      return;
+    }
     const id = was.node >= 0 ? nodes[was.node].id : null;
     opt.onPick(id !== null && id === focus.selected ? null : id);
   };
-  const onLeave = () => { controls.enableZoom = false; if (focus.hovered) opt.onHover(null); };
+  const onLeave = () => { pointer.on = false; point(false); controls.enableZoom = false; if (focus.hovered) opt.onHover(null); };
   // While a finger is pulling a drop, the page stays put.
   const onTouch = (e: TouchEvent) => { if (held && e.cancelable) e.preventDefault(); };
   const onLost = (e: Event) => { e.preventDefault(); stop(); opt.onLost(); };
@@ -424,6 +459,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   // ── Each frame ────────────────────────────────────────────────────────────
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), look = new THREE.Vector3(), spot = new THREE.Vector3(), ahead = new THREE.Vector3();
   let paused = false, raf = 0, last = 0, gust = 5;
+  const glance = { x: 0, y: 0 };
 
   const place = (t: { el: HTMLSpanElement; w: number }, p: THREE.Vector3, opacity: number, w: number, h: number, dy: number) => {
     const show = opacity > 0.02;
@@ -433,6 +469,19 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     const [x, y] = project(p);
     const half = t.w / 2 + 6;
     t.el.style.transform = `translate(${(Math.min(w - half, Math.max(half, x)) - t.w / 2).toFixed(1)}px, ${Math.min(h - 26, Math.max(6, y + dy)).toFixed(1)}px)`;
+  };
+
+  // Above its head, or under its feet where there is no room above.
+  const crown = new THREE.Vector3();
+  const speak = (w: number, h: number) => {
+    bubble.style.opacity = talk > 0 ? "1" : "0";
+    if (talk < -0.4) return;
+    const [x, y] = project(crown.copy(spider.group.position).setY(spider.group.position.y + spider.height + spider.lift()));
+    const [, foot] = project(crown.setY(spider.group.position.y - spider.height * 0.95));
+    const bw = bubble.offsetWidth, bh = bubble.offsetHeight, above = y - bh - 9;
+    tail.style.display = above > 6 ? "" : "none";
+    tail.style.left = `${Math.min(bw - 16, Math.max(16, x - Math.min(w - bw - 6, Math.max(6, x - bw / 2))))}px`;
+    bubble.style.transform = `translate(${Math.min(w - bw - 6, Math.max(6, x - bw / 2)).toFixed(1)}px, ${(above > 6 ? above : Math.min(h - bh - 6, foot + 6)).toFixed(1)}px)`;
   };
 
   const render = (dt: number) => {
@@ -485,31 +534,38 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
 
     // The spider walks the references.
     const step = paused ? 0 : dt;
-    let heading: number | null = null;
+    let way: THREE.Vector3 | null = null;
     if (walk) {
       const leg = walk.path[walk.step], forward = ends[leg.edge][1] === leg.node;
       walk.u += step * walk.pace;
       const u = Math.min(1, walk.u), eased = u * u * (3 - 2 * u);
       along(leg.edge, forward ? eased : 1 - eased, spot);
       along(leg.edge, forward ? Math.min(1, eased + 0.04) : Math.max(0, 0.96 - eased), ahead);
-      if (ahead.distanceToSquared(spot) > 1e-6) heading = Math.atan2(ahead.y - spot.y, ahead.x - spot.x) - Math.PI / 2;
+      if (ahead.distanceToSquared(spot) > 1e-6) way = ahead.sub(spot).setZ(0).normalize();
       shake[leg.edge] = Math.max(shake[leg.edge], 0.03);
-      spot.z += 0.35;
+      spot.z += 0.7;
       if (walk.u >= 1) {
         perch = leg.node;
         pluck(perch, 0.25);
         walk.u = 0;
-        if (++walk.step >= walk.path.length) { walk = null; rest = 4 + rand() * 4; }
+        if (++walk.step >= walk.path.length) { walk = null; rest = 4 + rand() * 4; if (focus.selected) spider.cheer(); }
       }
     } else {
       spot.copy(now[perch]);
-      spot.y += size[perch] + 0.3; spot.z += 0.4;
-      if (!opt.reduced && !focus.selected && (rest -= step) < 0 && tied[perch].length) {
+      spot.y += size[perch] + NANSI * 0.74; spot.z += 0.7;
+      if (!opt.reduced && !focus.selected && talk <= 0 && (met || t > 12) && (rest -= step) < 0 && tied[perch].length) {
         const t2 = tied[perch][Math.floor(rand() * tied[perch].length)];
         walk = { path: [t2], step: 0, u: 0, pace: 0.55 };
       }
     }
-    spider.update(step, spot, heading, t, opt.reduced);
+    if (pointer.on && !opt.reduced) {
+      const [a, b] = project(spider.group.position);
+      glance.x = Math.max(-1, Math.min(1, (pointer.x - a) / 160));
+      glance.y = Math.max(-1, Math.min(1, (b - pointer.y) / 160));
+    } else glance.x = glance.y = 0;
+    spider.update(step, spot, way, glance, t, opt.reduced);
+    if (!met && reveal.value >= 1 && built && !focus.selected) { met = true; greet(); }
+    talk = pointed ? Math.max(talk, 0.4) : talk - dt;
 
     renderer.render(scene, camera);
 
@@ -520,6 +576,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     // Names go down in order, the picked one first, and one that would cover
     // another goes above its drop or waits; the panel lists them all. A phone
     // names only what was tapped.
+    speak(w, h);
     const put: [number, number, number][] = [];
     for (const i of byRank) {
       const tag = tags[i];
