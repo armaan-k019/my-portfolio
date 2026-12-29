@@ -1,5 +1,8 @@
 # Phase 0 baseline: pre-rebuild state of `/projects/datum`
 
+The page screenshots and `e2e/baseline.spec.ts` were removed from the tree once the rebuild shipped;
+both are in git history (commit `0322317` onward). The text and network captures below remain.
+
 Captured 2026-09-21 against the current `src/app/projects/datum/page.tsx` (1350 lines) after the
 FEMA NFHL host fix (`src/app/api/flood-risk/route.ts`, the `arcgis` path replacing `gis/nfhl`).
 `CENSUS_API_KEY` is set in `.env.local`, but the current route never sends it (see the Census note

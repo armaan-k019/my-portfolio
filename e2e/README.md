@@ -11,8 +11,7 @@ an existing server on port 3000.
 | `rate-limit.spec.ts` | The twenty first uncached analysis of the day from one client is refused with 429 and a `resetAt` |
 | `sheet.spec.ts` | The sheet, the citation chips, the SVG export, and the two failure runs (phase 2) |
 
-`baseline.spec.ts.skip` is from Phase 0 and is unrelated. The flood zone classifier is covered by
-`e2e/unit/flood.spec.ts`.
+The flood zone classifier is covered by `e2e/unit/flood.spec.ts`.
 
 ## Build
 
