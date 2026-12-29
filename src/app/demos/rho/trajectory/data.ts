@@ -212,21 +212,16 @@ export const QUADRANT_TINTS: Record<Quadrant, string> = {
   "Low Signal": "rgba(138,125,107,0.05)",
 };
 
-export function colorOf(pos: AxisPosition, bar: RoleBarConfig = ROLE_BAR): string {
-  return QUADRANT_COLORS[quadrantOf(pos, bar)];
-}
-
 // ─── Example candidate pool (fixed, hand-curated) ────────────────────────────
 //
 // One deliberate set, not random. Work Quality (X) is authored; Role Fit (Y) is
 // computed live against a pasted JD. The set is designed so that a relevant
 // engineering or product role lights up all four quadrants:
-//   Strong and Aligned   Maya, Raj, Priya (high quality, on-field).
+//   Strong and Aligned   Maya, Raj (high quality, on-field).
 //   Strong but Off-target Elena (mechanical), Marcus (clinical): strong work,
 //                         wrong field for a software role, so Role Fit drops.
 //                         This is the key teaching case.
 //   Aligned but Light     Tom, Ana (on-field, thinner work).
-//   Low Signal            Derek (off-field and modest).
 //   Jordan reads strong on paper but barely corroborates; toggle LinkedIn to
 //   watch his Work Quality collapse left.
 // A couple of fields are mixed in on purpose so Role Fit visibly separates
@@ -268,39 +263,6 @@ export const CANDIDATES: Candidate[] = [
       { text: "Owned the service reliability roadmap for the infrastructure org.", corroborated: true, note: "Recommendations reference the ownership." },
     ],
     factors: { school: "Carnegie Mellon", schoolPrestige: 88, gpa: 3.7, major: "Computer Science" },
-  },
-  {
-    id: "priya-raman",
-    name: "Priya Raman",
-    headline: "Senior Software Engineer, observability",
-    roles: [
-      { title: "Software Engineer", startDate: "2016-04", endDate: "2018-10", bullets: ["Worked on the metrics ingestion path."] },
-      { title: "Senior Software Engineer", startDate: "2018-10", endDate: null, bullets: ["Maintains the core metrics pipeline."] },
-    ],
-    qualityClaimed: 64,
-    claims: [
-      { text: "Maintained the core metrics and observability pipeline at scale.", corroborated: true, note: "Open source commits and talks corroborate." },
-      { text: "Built alerting that cut mean time to detection by 30 percent.", corroborated: true, note: "An internal case study, referenced on LinkedIn, confirms it." },
-      { text: "Mentored engineers on backend on-call practices.", corroborated: true, note: "Recommendations reference the mentorship." },
-    ],
-    factors: { school: "UT Austin", schoolPrestige: 80, gpa: 3.7, extracurricular: "Open source maintainer", major: "Computer Science" },
-  },
-  {
-    id: "sofia-marenko",
-    name: "Sofia Marenko",
-    headline: "Lead Data Scientist, fintech risk",
-    roles: [
-      { title: "Data Scientist", startDate: "2018-09", endDate: "2021-02", bullets: ["Built models for the lending portfolio."] },
-      { title: "Lead Data Scientist", startDate: "2021-02", endDate: null, bullets: ["Owns risk modeling for the product."] },
-    ],
-    qualityClaimed: 80,
-    claims: [
-      { text: "Built a machine learning fraud detection model that cut losses by 35 percent.", corroborated: true, note: "A patent filing and a post corroborate." },
-      { text: "Owns the risk modeling roadmap for the lending product.", corroborated: true, note: "Title history aligns across sources." },
-      { text: "Shipped a production scoring pipeline serving live traffic.", corroborated: true, note: "Recommendations reference the system." },
-      { text: "Presented at two industry machine learning conferences.", corroborated: false, note: "Only one talk is verifiable, the second was not found." },
-    ],
-    factors: { school: "Georgia Tech", schoolPrestige: 80, gpa: 3.6, major: "Statistics" },
   },
   {
     id: "elena-cruz",
@@ -366,22 +328,6 @@ export const CANDIDATES: Candidate[] = [
     factors: { school: "RISD", schoolPrestige: 80, gpa: 3.5, major: "Industrial Design" },
   },
   {
-    id: "derek-olsson",
-    name: "Derek Olsson",
-    headline: "Account Executive, SaaS sales",
-    roles: [
-      { title: "Account Executive", startDate: "2019-05", endDate: "2022-03", bullets: ["Carried a sales quota."] },
-      { title: "Senior Account Executive", startDate: "2022-03", endDate: null, bullets: ["Handles mid-market accounts."] },
-    ],
-    qualityClaimed: 48,
-    claims: [
-      { text: "Carried a mid-market sales quota and closed a large account.", corroborated: true, note: "A press release confirms the account." },
-      { text: "Supported renewals and assisted the sales team.", corroborated: false, note: "No corroborating detail beyond the resume." },
-      { text: "Ran outreach across email and calls.", corroborated: true, note: "Execution level scope, corroborated." },
-    ],
-    factors: { school: "Ohio State", schoolPrestige: 60, gpa: 3.2, major: "Communications" },
-  },
-  {
     id: "jordan-ellis",
     name: "Jordan Ellis",
     headline: "Associate PM to VP Product in under four years",
@@ -401,39 +347,6 @@ export const CANDIDATES: Candidate[] = [
     factors: { school: "Harvard", schoolPrestige: 96, gpa: 3.9, extracurricular: "Debate team captain", major: "Economics" },
   },
   {
-    id: "lin-zhao",
-    name: "Lin Zhao",
-    headline: "Senior Software Engineer, ML platform",
-    roles: [
-      { title: "Software Engineer", startDate: "2017-08", endDate: "2020-06", bullets: ["Built data pipelines for ML."] },
-      { title: "Senior Software Engineer", startDate: "2020-06", endDate: null, bullets: ["Owns the ML platform."] },
-    ],
-    qualityClaimed: 82,
-    claims: [
-      { text: "Built the feature store powering all production machine learning models.", corroborated: true, note: "Open source commits corroborate." },
-      { text: "Cut model training time by 40 percent with a data pipeline rewrite.", corroborated: true, note: "An engineering post confirms it." },
-      { text: "Owned the model serving infrastructure across teams.", corroborated: true, note: "Recommendations reference the ownership." },
-    ],
-    factors: { school: "UC Berkeley", schoolPrestige: 90, gpa: 3.8, major: "Computer Science" },
-  },
-  {
-    id: "victor-quan",
-    name: "Victor Quan",
-    headline: "Staff Software Engineer, application security",
-    roles: [
-      { title: "Security Engineer", startDate: "2016-03", endDate: "2019-09", bullets: ["Hardened core services."] },
-      { title: "Senior Security Engineer", startDate: "2019-09", endDate: "2022-05", bullets: ["Led security reviews."] },
-      { title: "Staff Software Engineer", startDate: "2022-05", endDate: null, bullets: ["Owns application security."] },
-    ],
-    qualityClaimed: 85,
-    claims: [
-      { text: "Built the authentication and authorization platform used company wide.", corroborated: true, note: "Internal docs referenced on LinkedIn corroborate." },
-      { text: "Led the response to a critical security incident, cutting the exposure window by 80 percent.", corroborated: true, note: "A postmortem write up confirms it." },
-      { text: "Owns the application security roadmap across engineering.", corroborated: true, note: "Recommendations reference the ownership." },
-    ],
-    factors: { school: "Caltech", schoolPrestige: 97, gpa: 3.8, major: "Computer Science" },
-  },
-  {
     id: "hannah-okafor",
     name: "Hannah Okafor",
     headline: "Product Manager, payments",
@@ -448,22 +361,6 @@ export const CANDIDATES: Candidate[] = [
       { text: "Ran discovery across 40 merchant interviews.", corroborated: true, note: "A case study confirms it." },
     ],
     factors: { school: "University of Michigan", schoolPrestige: 80, gpa: 3.6, major: "Economics" },
-  },
-  {
-    id: "grace-ito",
-    name: "Grace Ito",
-    headline: "Senior UX Designer, commerce",
-    roles: [
-      { title: "Product Designer", startDate: "2017-02", endDate: "2021-01", bullets: ["Designed commerce flows."] },
-      { title: "Senior UX Designer", startDate: "2021-01", endDate: null, bullets: ["Owns the design system."] },
-    ],
-    qualityClaimed: 68,
-    claims: [
-      { text: "Led the redesign of the checkout experience, lifting conversion by 12 percent.", corroborated: true, note: "A case study and posts corroborate." },
-      { text: "Owned the design system across web and mobile.", corroborated: true, note: "Recommendations reference the ownership." },
-      { text: "Ran accessibility audits to WCAG AA.", corroborated: true, note: "A public audit confirms it." },
-    ],
-    factors: { school: "RISD", schoolPrestige: 80, gpa: 3.6, major: "Industrial Design" },
   },
   {
     id: "diego-romero",
@@ -498,37 +395,6 @@ export const CANDIDATES: Candidate[] = [
     factors: { school: "University of Pennsylvania", schoolPrestige: 90, gpa: 3.7, major: "Finance" },
   },
   {
-    id: "aisha-bauer",
-    name: "Aisha Bauer",
-    headline: "Clinical Dietitian, hospital network",
-    roles: [
-      { title: "Registered Dietitian", startDate: "2016-09", endDate: "2020-04", bullets: ["Delivered patient nutrition care."] },
-      { title: "Senior Clinical Dietitian", startDate: "2020-04", endDate: null, bullets: ["Leads a nutrition program."] },
-    ],
-    qualityClaimed: 66,
-    claims: [
-      { text: "Built nutrition care plans for 200 patients across a hospital network.", corroborated: true, note: "Hospital program records corroborate." },
-      { text: "Cut readmission rates by 15 percent through a dietary program.", corroborated: true, note: "A published outcomes summary confirms it." },
-      { text: "Trained clinical staff on nutrition protocols.", corroborated: true, note: "Recommendations reference the training." },
-    ],
-    factors: { school: "Cornell", schoolPrestige: 90, gpa: 3.5, major: "Nutrition Science" },
-  },
-  {
-    id: "sam-nilsson",
-    name: "Sam Nilsson",
-    headline: "Junior Data Analyst",
-    roles: [
-      { title: "Data Analyst", startDate: "2022-03", endDate: null, bullets: ["Builds reports and dashboards."] },
-    ],
-    qualityClaimed: 46,
-    claims: [
-      { text: "Built dashboards in SQL and a BI tool for weekly reporting.", corroborated: true, note: "Commit history confirms the work." },
-      { text: "Assisted with the weekly metrics review.", corroborated: true, note: "Corroborated, but a supporting role." },
-      { text: "Supported ad hoc data requests across teams.", corroborated: false, note: "No corroborating detail beyond the resume." },
-    ],
-    factors: { school: "Arizona State", schoolPrestige: 55, gpa: 3.1, major: "Statistics" },
-  },
-  {
     id: "bianca-serrano",
     name: "Bianca Serrano",
     headline: "Marketing Manager, growth",
@@ -560,24 +426,6 @@ export const CANDIDATES: Candidate[] = [
     ],
     factors: { school: "State University", schoolPrestige: 50, gpa: 3.0, major: "Business" },
   },
-  {
-    id: "carlos-frost",
-    name: "Carlos Frost",
-    headline: "Self-described platform lead",
-    roles: [
-      { title: "Software Engineer", startDate: "2018-01", endDate: "2020-08", bullets: ["Worked on the platform."] },
-      { title: "Senior Software Engineer", startDate: "2020-08", endDate: "2022-04", bullets: ["Built features."] },
-      { title: "Engineering Lead", startDate: "2022-04", endDate: null, bullets: ["Claims platform leadership."] },
-    ],
-    qualityClaimed: 84,
-    claims: [
-      { text: "Architected the entire platform single handedly.", corroborated: false, note: "No corroborating source supports sole ownership." },
-      { text: "Scaled the system to 100 million users.", corroborated: false, note: "No corroborating source mentions that scale." },
-      { text: "Led a team of 25 engineers.", corroborated: false, note: "LinkedIn lists no direct reports." },
-      { text: "Shipped the mobile app rewrite.", corroborated: true, note: "An app store listing confirms the launch." },
-    ],
-    factors: { school: "Stanford", schoolPrestige: 97, gpa: 3.6, major: "Computer Science" },
-  },
 ];
 
 // ─── Showcase mode ────────────────────────────────────────────────────────────
@@ -586,23 +434,6 @@ export const CANDIDATES: Candidate[] = [
 // model load. The fit values are authored (not random) against the role below
 // so the curated pool spreads across all four quadrants, including clearly
 // stranded Strong but Off-target candidates (high quality, wrong field).
-export const SHOWCASE_JD = `Senior Product Operations Manager, Fintech Payments
-
-We are hiring a Senior Product Operations Manager to own the operational backbone of our payments and banking product. You will partner with product and engineering to launch features, own the operational roadmap, and drive measurable improvements in reliability and customer outcomes.
-
-Responsibilities
-- Own the product operations roadmap for the payments platform.
-- Partner with engineering and data to ship and scale new features.
-- Drive measurable improvements in onboarding, reliability, and cost.
-- Manage vendor and banking partner relationships.
-- Build dashboards and reporting to track operational metrics.
-
-Requirements
-- Proven track record owning operational or product outcomes with quantified impact.
-- Experience in fintech, payments, or a regulated financial environment.
-- Strong analytical skills and comfort with data.
-- Demonstrated ownership of cross-functional initiatives.`;
-
 export const SHOWCASE_BAR: RoleBarConfig = { x: 60, y: 70 };
 export const SHOWCASE_SUMMARY = "Senior Product Operations Manager, fintech. Work Quality bar 60, Role Fit bar 70.";
 

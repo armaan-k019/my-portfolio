@@ -226,7 +226,7 @@ function AnimatedGrade({ grade }: { grade: string }) {
 
 // ── StrikethroughHeadline ─────────────────────────────────────────────────────
 
-function StrikethroughHeadline({ text, rewrite, bg, border, textColor }: { text: string; rewrite: string; reasoning?: string; bg: string; border: string; textColor: string }) {
+function StrikethroughHeadline({ text, rewrite, bg, border, textColor }: { text: string; rewrite: string; bg: string; border: string; textColor: string }) {
   const [strikeWidth, setStrikeWidth] = useState(0);
   const [showRewrite, setShowRewrite] = useState(false);
 

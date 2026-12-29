@@ -64,7 +64,7 @@ const CHANGE_COLOR: Record<PromptChange["kind"], string> = {
   parameter: "#a855f7",
 };
 
-function impactColor(impact: string, accent: string) {
+function impactColor(impact: string) {
   if (impact === "High") return "#ef4444";
   if (impact === "Medium") return "#f59e0b";
   return "#22c55e";
@@ -80,12 +80,6 @@ function impactBorder(impact: string) {
   if (impact === "High") return "rgba(239,68,68,0.4)";
   if (impact === "Medium") return "rgba(245,158,11,0.4)";
   return "rgba(34,197,94,0.4)";
-}
-
-function impactBarAnim(impact: string) {
-  if (impact === "High") return "barFill 0.4s ease-out forwards";
-  if (impact === "Medium") return "barFill 0.4s ease-out forwards";
-  return "barFill 0.4s ease-out forwards";
 }
 
 function impactBarWidth(impact: string) {
@@ -135,7 +129,6 @@ export default function MidjourneyPage() {
   const stepIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const C = MY_STYLE;
-  const ACCENT = C.accent;
 
   useEffect(() => {
     return () => {
@@ -480,7 +473,7 @@ export default function MidjourneyPage() {
                           className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
                           style={{
                             backgroundColor: impactBg(item.impact),
-                            color: impactColor(item.impact, ACCENT),
+                            color: impactColor(item.impact),
                             border: `1px solid ${impactBorder(item.impact)}`,
                           }}
                         >
@@ -495,8 +488,8 @@ export default function MidjourneyPage() {
                           <div style={{
                             height: "100%",
                             borderRadius: 2,
-                            backgroundColor: impactColor(item.impact, ACCENT),
-                            animation: impactBarAnim(item.impact),
+                            backgroundColor: impactColor(item.impact),
+                            animation: "barFill 0.4s ease-out forwards",
                             ["--bar-w" as string]: impactBarWidth(item.impact),
                           }} />
                         </div>

@@ -75,7 +75,6 @@ export default function TerranoxPage() {
   useEffect(() => { setGame(newGame()); }, []);
   const [armed, setArmed] = useState<SurveyKind | null>(null);
   const [hover, setHover] = useState<string | null>(null);
-  const [revealIds, setRevealIds] = useState<Set<number>>(new Set());
   const [lastFound, setLastFound] = useState<string | null>(null);
 
   const allowed: SurveyKind[] = mode === "learner" && rounds < 1 ? LEARNER_FIRST : ORDER;
@@ -96,9 +95,7 @@ export default function TerranoxPage() {
     if (game.status !== "playing" || drilled.has(target)) return;
     const next = runSurvey(game, kind, target);
     if (next === game) return;
-    const res = next.results[next.results.length - 1];
     setGame(next);
-    setRevealIds((s) => new Set(s).add(res.id));
     if (next.found.length > game.found.length) setLastFound(target);
     setArmed(null);
     setAdvice(null);
@@ -106,7 +103,7 @@ export default function TerranoxPage() {
 
   function reset() {
     setGame(newGame());
-    setArmed(null); setHover(null); setRevealIds(new Set()); setLastFound(null);
+    setArmed(null); setHover(null); setLastFound(null);
     setAdvice(null); setAdviceErr(null); setAskOpen(false);
   }
 
@@ -259,7 +256,7 @@ export default function TerranoxPage() {
                                 outline: inHover && armed ? `2px solid ${SURVEYS[armed].color}40` : "none",
                               }}>
                               {latest && (
-                                <span className={`px-reveal ${revealIds.has(latest.id) ? "" : ""}`}
+                                <span className="px-reveal"
                                   style={{ color: isFound ? "#fff" : SURVEYS[latest.kind].color, fontWeight: 700 }}>
                                   {GLYPH[latest.readings[id]] ?? "?"}
                                 </span>
