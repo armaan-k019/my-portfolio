@@ -19,8 +19,8 @@ export type GuideBirdState = "idle" | "thinking" | "loading" | "success" | "erro
 export type BotProfileName = "calm" | "curious" | "playful" | "focused";
 
 export type BotTuning = {
-  bodyColor: string; // the deeper of the two tones
-  lightColor: string; // the paler one
+  bodyColor: string; // the whole bird
+  lightColor: string; // a pale tint of it, for the light bounced up from below
   eyeSize: number; // 0.7..1.4 multiplier; bigger = cuter up to a point
   bounceAmplitude: number; // 0.5..1.5 multiplier on loading/success vertical travel
   breathingSpeed: number; // 0.5..2 multiplier on the idle breath rate
@@ -424,17 +424,15 @@ function makeSoftTexture(): THREE.CanvasTexture {
 }
 
 // The same bird as a flat drawing, for browsers without WebGL.
-function FlatBird({ deep, light }: { deep: string; light: string }) {
+function FlatBird({ color }: { color: string }) {
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 h-full w-full">
-      <path d="M31 72 L15 66 L17 77 Z" fill={deep} stroke={deep} strokeWidth="5" strokeLinejoin="round" />
+      <path d="M31 72 L15 66 L17 77 Z" fill={color} stroke={color} strokeWidth="5" strokeLinejoin="round" />
       <path d="M41 88h5M54 88h5" stroke="#D4A96A" strokeWidth="7" strokeLinecap="round" />
-      <path d="M50 58H42Q33 60 33 74Q34 86 50 86Z" fill={light} />
-      <path d="M50 58H58Q67 60 67 74Q66 86 50 86Z" fill={deep} />
-      <path d="M34 65L29 76" stroke={light} strokeWidth="9" strokeLinecap="round" />
-      <path d="M66 65L76 55" stroke={deep} strokeWidth="9" strokeLinecap="round" />
-      <rect x="23" y="18" width="54" height="44" rx="21" fill={light} />
-      <path d="M42 18Q23 19 23 40Q23 62 45 62H57Q56 52 50 46Q47 32 42 18Z" fill={deep} />
+      <path d="M42 58H58Q67 60 67 74Q66 86 50 86Q34 86 33 74Q33 60 42 58Z" fill={color} />
+      <path d="M34 65L29 76" stroke={color} strokeWidth="9" strokeLinecap="round" />
+      <path d="M66 65L76 55" stroke={color} strokeWidth="9" strokeLinecap="round" />
+      <rect x="23" y="18" width="54" height="44" rx="21" fill={color} />
       <circle cx="40" cy="42" r="2.9" fill="#1C1D1A" />
       <circle cx="60" cy="42" r="2.9" fill="#1C1D1A" />
       <path d="M45.5 45.5H54.5L50 50.5Z" fill="#D4A96A" stroke="#D4A96A" strokeWidth="2" strokeLinejoin="round" />
@@ -514,8 +512,8 @@ export function GuideBird3D({
     // underside takes the bird's own color (so shade stays saturated, not gray),
     // and a rim that lifts the silhouette off the page.
     const look = tuningRef.current;
-    scene.add(new THREE.HemisphereLight(0xffffff, new THREE.Color(look.lightColor), 2.3));
-    const key = new THREE.DirectionalLight(0xfff4e6, 1.7);
+    scene.add(new THREE.HemisphereLight(0xffffff, new THREE.Color(look.lightColor), 2.9));
+    const key = new THREE.DirectionalLight(0xfff4e6, 1.15);
     key.position.set(-2.2, 3.2, 3.4);
     scene.add(key);
     const rim = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -546,7 +544,7 @@ export function GuideBird3D({
     // The figure. Its origin is the ground; lean pivots at mid height, so
     // spins and rolls turn about the middle.
     const bird = buildBird(
-      { deep: look.bodyColor, light: look.lightColor, headgear: look.headgear, glasses: look.glasses },
+      { color: look.bodyColor, headgear: look.headgear, glasses: look.glasses },
       softTex,
       track,
     );
@@ -1125,7 +1123,7 @@ export function GuideBird3D({
       className={`relative${onClick ? " cursor-pointer" : ""}`}
       style={{ width: size, height: size }}
     >
-      {noWebGL && <FlatBird deep={tuning?.bodyColor ?? BOT_DEFAULTS.bodyColor} light={tuning?.lightColor ?? BOT_DEFAULTS.lightColor} />}
+      {noWebGL && <FlatBird color={tuning?.bodyColor ?? BOT_DEFAULTS.bodyColor} />}
     </div>
   );
 }
