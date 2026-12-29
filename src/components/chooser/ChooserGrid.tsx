@@ -10,7 +10,8 @@ export interface Tile {
   site: Site;
   visual: ReactNode;
   dark: boolean;
-  // Tailwind classes for the tile's own surface behind the visual.
+  // Tailwind classes for the tile's own surface behind the visual. See-through,
+  // so the world shows softly behind it.
   surface: string;
 }
 
@@ -54,14 +55,14 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
             transition={reduce ? { duration: 0 } : { duration: active === null ? 0.9 : 0.4, delay: active === null ? 0.15 + i * 0.12 : 0, ease: [0.16, 1, 0.3, 1] }}
             onMouseEnter={() => setActive(i)}
             onFocus={() => setActive(i)}
-            className={`group relative overflow-hidden w-[var(--s)] h-[var(--s)] ring-1 ring-ink/10 shadow-[0_2px_6px_rgba(22,36,26,0.12),0_30px_60px_-20px_rgba(22,36,26,0.5)] ${t.surface}`}
+            className={`group relative overflow-hidden w-[var(--s)] h-[var(--s)] ring-1 ring-ink/10 backdrop-blur-[2px] shadow-[0_2px_6px_rgba(22,36,26,0.12),0_30px_60px_-20px_rgba(22,36,26,0.5)] ${t.surface}`}
           >
             <div className="absolute inset-0">{t.visual}</div>
             {t.dark && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 z-[15] bg-gradient-to-t from-[#121A16] to-transparent" />}
             <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 md:p-5">
               <div className="flex justify-between">
                 <span className="flex items-baseline gap-2">
-                  <span className={`coord ${t.dark ? "!text-[#3DD68C]" : ""}`}>{t.site.index}</span>
+                  <span className={`coord ${t.dark ? "!text-[#3DD68C]" : "!text-ink"}`}>{t.site.index}</span>
                   {t.site.building && (
                     <span className="font-mono text-[9px] md:text-[10px] tracking-[0.14em] uppercase whitespace-nowrap px-1.5 py-0.5 bg-tan text-ink">
                       <span className="md:hidden">Building</span>
@@ -77,11 +78,11 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
                 <h2 className={`font-display font-semibold leading-none text-[clamp(1.35rem,3.2vw,2.75rem)] tracking-tight ${t.dark ? "text-[#EFF4EF]" : "text-darkblue"}`}>
                   {t.site.name}
                 </h2>
-                <p className={`meta mt-1.5 hidden md:block ${t.dark ? "!text-[#98A69C]" : ""}`}>{t.site.note}</p>
+                <p className={`meta mt-1.5 hidden md:block ${t.dark ? "!text-[#98A69C]" : "!text-ink"}`}>{t.site.note}</p>
               </div>
             </div>
-            {/* The other tiles recede into the same haze as the world behind them.
-                They stay opaque, so their names never sit on moving stone. */}
+            {/* The other tiles recede into the same haze as the world behind them,
+                which also covers more of that world, so their names stay readable. */}
             <div aria-hidden className={`pointer-events-none absolute inset-0 z-20 bg-[#F3F7F1] transition-opacity duration-500 ${active === null || active === i ? "opacity-0" : "opacity-45"}`} />
             {t.site.building ? (
               <>
