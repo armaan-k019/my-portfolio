@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 const links = [
   { href: "mailto:archarmaan@gmail.com", label: "Email" },
@@ -11,6 +12,8 @@ const links = [
 ];
 
 export default function Footer() {
+  // The chooser is one screen of four tiles, with nothing under it.
+  if (usePathname() === "/") return null;
   return (
     <footer className="bg-[#16241A]">
       <div className="max-w-5xl mx-auto px-6 py-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
