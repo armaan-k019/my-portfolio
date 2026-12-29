@@ -69,7 +69,7 @@ export const workEntries: WorkEntry[] = [
     logo: "/logos/ag-rhodes.png",
     role: "Evidence Based Designer",
     dates: "Aug 2025 – Jun 2026",
-    summary: "evidence based research: cognitive + emotional benefits of horticulture therapy for elderly residents; therapeutic horticulture space: sensory engagement, accessibility, measurable wellbeing outcomes; research findings to spatial design decisions",
+    summary: "evidence based research: cognitive + emotional benefits of horticultural therapy for elderly residents; therapeutic horticulture space: sensory engagement, accessibility, measurable wellbeing outcomes; research findings to spatial design decisions",
     link: "",
     links: [{ label: "A.G. Rhodes", url: "https://www.agrhodes.org/" }],
     type: "research",

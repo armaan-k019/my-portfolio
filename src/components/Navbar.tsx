@@ -60,7 +60,7 @@ export default function Navbar() {
   }, [mobileOpen]);
 
   const navLinkClass = (active: boolean) =>
-    `relative font-mono text-[11px] tracking-[0.1em] uppercase transition-colors after:absolute after:-bottom-1.5 after:left-0 after:h-px after:bg-terracotta after:transition-all after:duration-300 ${
+    `nav-label relative transition-colors after:absolute after:-bottom-1.5 after:left-0 after:h-px after:bg-terracotta after:transition-all after:duration-300 ${
       active
         ? "text-terracotta after:w-full"
         : "text-brown-light hover:text-terracotta after:w-0 hover:after:w-full"

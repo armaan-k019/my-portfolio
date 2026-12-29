@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Modal from "./Modal";
+import { Authors, PaperLinks } from "./PaperFacts";
 import type { ResearchEntry } from "@/lib/mdx";
 
 export default function ResearchSection({ entries }: { entries: ResearchEntry[] }) {
@@ -32,7 +33,8 @@ export default function ResearchSection({ entries }: { entries: ResearchEntry[] 
                   {entry.disclaimer && (
                     <p className="text-xs text-brown-light italic mb-1.5">{entry.disclaimer}</p>
                   )}
-                  <p className="text-[13px] text-brown-light line-clamp-2 leading-relaxed">{entry.preview}</p>
+                  {entry.authors && <Authors names={entry.authors} className="text-sm text-brown-light leading-relaxed mb-1.5" />}
+                  <p className="text-sm text-brown-light leading-relaxed max-w-3xl">{entry.preview}</p>
                 </div>
                 <span className="meta whitespace-nowrap shrink-0 mt-1">
                   {entry.date === "Ongoing" ? "Ongoing" : new Date(entry.date).toLocaleDateString("en-US", {
@@ -66,42 +68,12 @@ export default function ResearchSection({ entries }: { entries: ResearchEntry[] 
             </div>
             <hr className="rule mb-4" />
 
-            {selected.authors && (
-              <p className="text-xs text-brown-light mb-3">
-                <span className="font-semibold text-brown">Authors:</span> {selected.authors}
-              </p>
-            )}
-
-            {(selected.projectLink || selected.projectLinks) && (
-              <div className="flex flex-wrap gap-2 mb-4">
-                {selected.projectLink && (
-                  <a
-                    href={selected.projectLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block px-4 py-1.5 text-sm font-medium bg-terracotta text-white rounded-lg hover:bg-terracotta-dark transition-colors"
-                  >
-                    View project &rarr;
-                  </a>
-                )}
-                {selected.projectLinks?.map((link) => (
-                  <a
-                    key={link.url}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block px-4 py-1.5 text-sm font-medium border border-darkblue text-darkblue rounded-lg hover:bg-darkblue hover:text-white transition-colors"
-                  >
-                    {link.label} &rarr;
-                  </a>
-                ))}
-              </div>
-            )}
+            {selected.authors && <Authors names={selected.authors} className="text-sm text-brown-light leading-relaxed mb-3" />}
+            {selected.preview && <p className="text-sm text-brown leading-relaxed mb-5">{selected.preview}</p>}
+            <PaperLinks entry={selected} />
 
             {selected.footer && (
-              <div>
-                <p className="text-xs text-brown-light italic">{selected.footer}</p>
-              </div>
+              <p className="text-xs text-brown-light italic mt-4">{selected.footer}</p>
             )}
           </div>
         )}

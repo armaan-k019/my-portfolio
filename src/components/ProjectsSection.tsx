@@ -52,7 +52,7 @@ export default function ProjectsSection({ projects }: { projects: Project[] }) {
         ))}
       </ul>
 
-      <p className="mt-6 text-xs text-brown-light/60">
+      <p className="mt-6 text-sm text-brown-light">
         More on{" "}
         <a
           href="https://github.com/armaan-k019"

@@ -11,16 +11,15 @@ import PlainType from "@/components/PlainType";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
-  // The Website section sets everything in Helvetica (PlainType), so most
-  // pages never use this face. Not preloaded; it loads where it is used.
-  preload: false,
+  // The optical size axis: headings get the display cut, small text the text cut.
+  axes: ["opsz"],
 });
 
-// Editorial display serif for headings. Optical sizing on, weights we use.
+// Editorial display serif for headings outside the Website section. Variable,
+// so the optical size axis is really there for font-optical-sizing to use.
 const fraunces = Fraunces({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
+  axes: ["opsz"],
   variable: "--font-fraunces",
 });
 
@@ -29,8 +28,8 @@ const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
   variable: "--font-plex-mono",
-  // The Website section sets everything in Helvetica (PlainType), so most
-  // pages never use this face. Not preloaded; it loads where it is used.
+  // The Website section is set in Inter (PlainType), so most pages never use
+  // this face. Not preloaded; it loads where it is used.
   preload: false,
 });
 

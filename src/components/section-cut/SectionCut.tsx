@@ -8,9 +8,9 @@ import { COMPOSITIONS } from "./compositions";
 // How to drive the drawing, per mode. Touch gets one still frame, and reduced
 // motion holds the axonometric, so each hint names only what actually works.
 const HINT: Record<Mode, [string, string][]> = {
-  live: [["\u2194 MOVE", "slide the section cut"], ["\u2195 MOVE", "plan, axon, elevation"], ["\u2190 \u2192", "switch drawing"]],
-  reduced: [["\u2194 MOVE", "slide the section cut"], ["\u2190 \u2192", "switch drawing"]],
-  static: [["\u2190 \u2192", "switch drawing"]],
+  live: [["\u2194 Move", "to slide the section cut"], ["\u2195 Move", "for plan, axon, elevation"], ["\u2190 \u2192", "to switch drawing"]],
+  reduced: [["\u2194 Move", "to slide the section cut"], ["\u2190 \u2192", "to switch drawing"]],
+  static: [["\u2190 \u2192", "to switch drawing"]],
 };
 // With one composition there is nothing to switch to, so the arrows, the
 // counter and their hint all drop out.
@@ -97,34 +97,33 @@ export default function SectionCut({ breakup = false }: { breakup?: boolean }) {
         <div data-wash className="absolute inset-0 bg-[radial-gradient(ellipse_45%_55%_at_70%_52%,color-mix(in_srgb,var(--color-terracotta)_11%,transparent),color-mix(in_srgb,var(--color-tan)_10%,transparent)_50%,transparent_78%)]" />
         <canvas key={generation} ref={canvasRef} className="absolute inset-0 w-full h-full" />
       </div>
-      <div className="max-w-5xl mx-auto px-6 pb-8 md:pb-0 md:absolute md:inset-x-0 md:bottom-6 flex justify-end">
-        <div className="grid justify-items-end gap-2">
+      {/* Along the foot, from the left: the guide birds stand at the right. */}
+      <div className="max-w-5xl mx-auto px-6 pb-8 md:pb-0 md:absolute md:inset-x-0 md:bottom-7">
+        <div className="flex flex-col gap-1.5 md:max-w-[calc(100%-13rem)]">
           {mode !== null && hints(mode).length > 0 && (
-            <div data-hint className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 items-baseline mb-2 pb-2 border-b border-[var(--color-line)]">
-              <span className="eyebrow col-span-2 mb-1">Controls</span>
+            <p data-hint className="meta flex flex-wrap gap-x-5">
               {hints(mode).map(([key, does]) => (
-                <span key={key} className="contents"><span className="meta">{key}</span><span className="coord">{does}</span></span>
+                <span key={key}><span className="text-terracotta">{key}</span> {does}</span>
               ))}
-            </div>
+            </p>
           )}
-          <dl className="grid grid-cols-[auto_auto_auto] gap-x-3 gap-y-1 items-baseline">
+          <dl className="meta flex flex-wrap items-baseline gap-x-5 gap-y-1 [&>div]:flex [&>div]:gap-1.5 [&_dd]:whitespace-pre [&_dd]:text-terracotta">
             {SWITCHES && (
-              <>
-                <dt className="meta" aria-hidden>{index === null ? "\u00a0" : `0${index + 1} / 0${COMPOSITIONS.length}`}</dt>
-                <dd />
+              <div>
+                <dt aria-hidden>{index === null ? "\u00a0" : `0${index + 1} / 0${COMPOSITIONS.length}`}</dt>
                 <dd className="pointer-events-auto flex -my-1">
                   {index !== null && (
                     <>
-                      <button type="button" onClick={() => setIndex((index + COMPOSITIONS.length - 1) % COMPOSITIONS.length)} aria-label={`0${((index + COMPOSITIONS.length - 1) % COMPOSITIONS.length) + 1} / 0${COMPOSITIONS.length}`} className="coord px-1.5 py-1 hover:text-terracotta-dark">&larr;</button>
-                      <button type="button" onClick={() => setIndex((index + 1) % COMPOSITIONS.length)} aria-label={`0${((index + 1) % COMPOSITIONS.length) + 1} / 0${COMPOSITIONS.length}`} className="coord px-1.5 py-1 hover:text-terracotta-dark">&rarr;</button>
+                      <button type="button" onClick={() => setIndex((index + COMPOSITIONS.length - 1) % COMPOSITIONS.length)} aria-label={`0${((index + COMPOSITIONS.length - 1) % COMPOSITIONS.length) + 1} / 0${COMPOSITIONS.length}`} className="px-1.5 py-1 hover:text-terracotta-dark">&larr;</button>
+                      <button type="button" onClick={() => setIndex((index + 1) % COMPOSITIONS.length)} aria-label={`0${((index + 1) % COMPOSITIONS.length) + 1} / 0${COMPOSITIONS.length}`} className="px-1.5 py-1 hover:text-terracotta-dark">&rarr;</button>
                     </>
                   )}
                 </dd>
-              </>
+              </div>
             )}
-            <dt className="meta" aria-hidden>CONTOUR</dt><dd className="coord whitespace-pre min-w-[21ch]" aria-hidden>{contour === null ? "" : `${contour.toFixed(1)} m`}</dd><dd aria-hidden />
-            <dt className="meta" aria-hidden>CUT</dt><dd className="coord whitespace-pre min-w-[21ch]" aria-hidden ref={cutRef} /><dd aria-hidden />
-            <dt className="meta" aria-hidden>VIEW</dt><dd className="coord whitespace-pre min-w-[21ch]" aria-hidden ref={viewRef} /><dd aria-hidden />
+            <div aria-hidden><dt>Contour</dt><dd>{contour === null ? "" : `${contour.toFixed(1)} m`}</dd></div>
+            <div aria-hidden><dt>Cut</dt><dd ref={cutRef} /></div>
+            <div aria-hidden><dt>View</dt><dd ref={viewRef} /></div>
           </dl>
         </div>
       </div>
