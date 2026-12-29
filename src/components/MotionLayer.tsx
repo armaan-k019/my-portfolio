@@ -115,7 +115,12 @@ export default function MotionLayer() {
       const transition = document.startViewTransition(() => {
         router.push(url.pathname + url.search + url.hash);
         return new Promise<void>((done) => {
-          arrived.current = done;
+          arrived.current = () => {
+            // Next leaves a short page scrolled under the header if you came from
+            // further down a long one. The picture should be of its top.
+            if (!url.hash) window.scrollTo({ top: 0, behavior: "instant" });
+            done();
+          };
           late = setTimeout(() => { transition.skipTransition(); done(); }, MAX_HOLD);
         });
       });
