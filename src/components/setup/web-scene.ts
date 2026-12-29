@@ -346,13 +346,13 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     }
     return best;
   };
-  // Small, so a finger gets some room around it, and whichever of Nansi and
-  // the drop underneath is nearer gets the tap.
-  const onSpider = (x: number, y: number, touch: boolean) => {
-    const [a, b] = project(spider.group.position), d = Math.hypot(a - x, b - y);
-    if (d > (touch ? 26 : 20)) return false;
-    const [p, q] = project(now[perch]);
-    return d <= Math.hypot(p - x, q - y);
+  // Nansi is small, so a finger gets some room around it. Where a drop is under
+  // the pointer too, whichever of them is nearer has it.
+  const under = (x: number, y: number, touch: boolean): { drop: number; nansi: boolean } => {
+    const away = (p: THREE.Vector3) => { const [a, b] = project(p); return Math.hypot(a - x, b - y); };
+    const drop = pick(x, y, touch), d = away(spider.group.position);
+    const nansi = d <= (touch ? 26 : 20) && (drop < 0 || d < away(now[drop]));
+    return { drop: nansi ? -1 : drop, nansi };
   };
   // What Nansi says, in the birds' bubble: an introduction once the hall is up,
   // the same when pointed at, and something else each time it is clicked.
@@ -376,7 +376,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     if (yes && !pointed && talk <= 0) greet();
     pointed = yes;
   };
-  let down: { x: number; y: number; node: number } | null = null, hold: ReturnType<typeof setTimeout> | undefined;
+  let down: { x: number; y: number; node: number; nansi: boolean } | null = null, hold: ReturnType<typeof setTimeout> | undefined;
   const drag = (e: PointerEvent) => {
     if (!held || !down) return;
     const r = el.getBoundingClientRect();
@@ -391,7 +391,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     if (held) return drag(e);
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) clearTimeout(hold);
     if (e.pointerType !== "mouse" || down) return;
-    const [x, y] = local(e), over = onSpider(x, y, false), i = over ? -1 : pick(x, y, false);
+    const [x, y] = local(e), { drop: i, nansi: over } = under(x, y, false);
     Object.assign(pointer, { x, y, on: true });
     point(over);
     el.style.cursor = i >= 0 || over ? "pointer" : "grab";
@@ -407,8 +407,8 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   // finger has to rest on it a moment first, so a swipe still scrolls the page.
   const onDown = (e: PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
-    const touch = e.pointerType !== "mouse", [x, y] = local(e), i = onSpider(x, y, touch) ? -1 : pick(x, y, touch);
-    down = { x: e.clientX, y: e.clientY, node: i };
+    const [x, y] = local(e), { drop: i, nansi } = under(x, y, e.pointerType !== "mouse");
+    down = { x: e.clientX, y: e.clientY, node: i, nansi };
     if (i >= 0 && !opt.reduced) {
       if (e.pointerType === "mouse") {
         // So letting go outside the web still lets go. Touch does this itself.
@@ -433,8 +433,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     controls.enabled = true;
     el.style.cursor = "grab";
     if (!was || e.type === "pointercancel" || Math.hypot(e.clientX - was.x, e.clientY - was.y) > 6) return;
-    const [x, y] = local(e);
-    if (was.node < 0 && onSpider(x, y, e.pointerType !== "mouse")) {
+    if (was.nansi) {
       // The introduction once, then the other lines in turn, however often it
       // is greeted in between.
       say(met ? 1 + (told++ % (SPIDER_LINES.length - 1)) : 0, 4.5);
