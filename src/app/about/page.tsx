@@ -70,7 +70,7 @@ export default function AboutPage() {
           <hr className="rule mb-6" />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
             {favColumns.map((col) => (
-              <div key={col.label} className="flex items-start gap-2">
+              <div key={col.label} className="reveal flex items-start gap-2">
                 <div className="min-w-0">
                   <p className={`text-xs font-semibold ${col.labelColor} mb-0.5`}>{col.label}</p>
                   <p className="text-xs text-brown-light leading-snug">{col.items.join(" · ")}</p>

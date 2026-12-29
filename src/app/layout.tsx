@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import BirdGuide from "@/components/guide/BirdGuide";
+import MotionLayer from "@/components/MotionLayer";
 import PlainType from "@/components/PlainType";
 
 const inter = Inter({
@@ -56,6 +57,7 @@ export default function RootLayout({
     <html lang="en" className={`${inter.variable} ${fraunces.variable} ${plexMono.variable} antialiased`}>
       <body className="min-h-screen flex flex-col font-sans relative">
         <PlainType />
+        <MotionLayer />
         {/* Hidden until a keyboard user tabs to it. */}
         <a
           href="#main"

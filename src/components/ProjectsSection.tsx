@@ -9,11 +9,11 @@ export default function ProjectsSection({ projects }: { projects: Project[] }) {
           <li
             key={project.slug}
             style={{ borderBottom: "var(--rule)" }}
-            className="grid grid-cols-1 sm:grid-cols-[minmax(0,15rem)_1fr_auto] gap-x-6 gap-y-1 py-4 items-baseline"
+            className="reveal group grid grid-cols-1 sm:grid-cols-[minmax(0,15rem)_1fr_auto] gap-x-6 gap-y-1 py-4 items-baseline"
           >
             <Link
               href={`/projects/${project.slug}`}
-              className="font-display text-lg font-semibold text-ink hover:text-terracotta transition-colors"
+              className="font-display text-lg font-semibold text-ink hover:text-terracotta row-title"
             >
               {project.title}
             </Link>

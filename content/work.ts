@@ -24,7 +24,6 @@ export const workEntries: WorkEntry[] = [
     dates: "Oct 2026 – Present",
     summary: "",
     link: "https://illoca.com/",
-    links: [{ label: "Demo: The Precedent Interpreter", url: "/demos/illoca" }],
   },
   {
     name: "Rho",
@@ -150,6 +149,7 @@ export const workEntries: WorkEntry[] = [
     role: "Fellow + Ambassador",
     dates: "",
     summary: "",
+    link: "https://www.scheller.gatech.edu/news/ray-c-anderson-center-for-sustainable-business/the-ray-c-anderson-center-for-sustainable-business-announces-2026-27-scheller-college-sustainability-fellows-and-ambassadors.html",
     links: [
       {
         label: "Scheller Sustainability Fellows + Ambassadors",

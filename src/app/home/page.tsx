@@ -31,7 +31,7 @@ export default function Home() {
           {/* Work */}
           <section id="work" className="py-20 md:py-24">
             <div className="max-w-5xl mx-auto px-6">
-              <h2 className="font-display display-md font-semibold text-darkblue mb-10">Experience</h2>
+              <h2 className="font-display display-md font-semibold text-darkblue mb-10 reveal">Experience</h2>
               <WorkSection />
             </div>
           </section>
@@ -39,7 +39,7 @@ export default function Home() {
           {/* Projects */}
           <section id="projects" className="py-20 md:py-24">
             <div className="max-w-5xl mx-auto px-6">
-              <h2 className="font-display display-md font-semibold text-darkblue mb-10">Selected Projects</h2>
+              <h2 className="font-display display-md font-semibold text-darkblue mb-10 reveal">Selected Projects</h2>
               <ProjectsSection projects={allProjects} />
             </div>
           </section>
@@ -47,15 +47,15 @@ export default function Home() {
           {/* Research */}
           <section id="research" className="py-20 md:py-24">
             <div className="max-w-5xl mx-auto px-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 mb-10">
+              <div className="reveal flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 mb-10">
                 <h2 className="font-display display-md font-semibold text-darkblue">Publications</h2>
                 <a
                   href="https://scholar.google.com/citations?hl=en&user=zknNZicAAAAJ"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="eyebrow hover:text-terracotta-dark transition-colors"
+                  className="group eyebrow hover:text-terracotta-dark transition-colors"
                 >
-                  Google Scholar &rarr;
+                  Google Scholar <span className="inline-block transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1">&rarr;</span>
                 </a>
               </div>
               <ResearchSection entries={researchEntries} />

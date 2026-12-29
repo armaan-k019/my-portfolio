@@ -164,11 +164,42 @@ body {
   color: var(--color-terracotta);
 }
 
-/* Reveal animation primitive (used by SectionReveal / staggered children) */
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(18px); filter: blur(6px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+/* Crop marks close in on a card under the pointer. */
+.card-hover::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(1.02, 1.05);
+  transition: opacity 0.2s ease, transform 0.35s var(--ease-out-expo);
+  --mark: var(--color-terracotta);
+  background:
+    linear-gradient(var(--mark), var(--mark)) 0 0 / 9px 1px,
+    linear-gradient(var(--mark), var(--mark)) 0 0 / 1px 9px,
+    linear-gradient(var(--mark), var(--mark)) 100% 0 / 9px 1px,
+    linear-gradient(var(--mark), var(--mark)) 100% 0 / 1px 9px,
+    linear-gradient(var(--mark), var(--mark)) 0 100% / 9px 1px,
+    linear-gradient(var(--mark), var(--mark)) 0 100% / 1px 9px,
+    linear-gradient(var(--mark), var(--mark)) 100% 100% / 9px 1px,
+    linear-gradient(var(--mark), var(--mark)) 100% 100% / 1px 9px;
+  background-repeat: no-repeat;
 }
+:is(.card-hover:hover, :focus-visible > .card-hover, .card-hover:focus-visible)::after {
+  opacity: 1;
+  transform: none;
+}
+
+/* A ruled row's title steps in when the row is under the pointer. */
+.row-title {
+  transition: color 0.2s ease, translate 0.35s var(--ease-out-expo);
+}
+
+/* ── Motion ──────────────────────────────────────────────────────────────── */
+/* One system for every page. Click feedback and the start of a page transition
+   are in src/components/MotionLayer.tsx. Everything below is additive: where
+   it does not run (reduced motion, print, no scroll timelines, no JavaScript)
+   the content is simply there. */
 
 /* Page entrance (src/app/template.tsx). Fill mode is backwards only, so the
    wrapper ends with no transform and fixed children stay viewport-fixed. */
@@ -180,9 +211,149 @@ body {
   animation: page-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
+/* The landing page's tiles: they arrive one after another, then lean toward
+   the pointer (--px and --py run -1 to 1 across the tile). */
+@keyframes tile-in {
+  from { opacity: 0; translate: 0 24px; scale: 0.97; }
+}
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes settle-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+@keyframes rise { from { opacity: 0; transform: translateY(20px); } }
+@keyframes draw { from { transform: scaleX(0); } }
+@keyframes settle-shot {
+  from { transform: scale(1.09) translateY(-2.5%); }
+  to { transform: scale(1.09) translateY(2.5%); }
+}
+
+/* The click mark: x, y and z drawn out from the point, then gone. */
+.click-mark {
+  position: fixed;
+  z-index: 110;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.click-mark i {
+  position: absolute;
+  width: 18px;
+  height: 1.5px;
+  margin-top: -0.75px;
+  transform-origin: 0 50%;
+  rotate: var(--turn);
+  animation: click-mark 0.5s var(--ease-out-expo) both;
+}
+.click-mark [data-axis="x"] { --turn: 30deg; background: #A65F1C; }
+.click-mark [data-axis="y"] { --turn: -90deg; background: var(--color-terracotta); }
+.click-mark [data-axis="z"] { --turn: 150deg; background: var(--color-darkblue); }
+@keyframes click-mark {
+  0% { transform: translateX(3px) scaleX(0); opacity: 1; }
+  55% { transform: translateX(4px) scaleX(1); opacity: 1; }
+  100% { transform: translateX(9px) scaleX(0.6); opacity: 0; }
+}
+
+/* The four tiles of the All sites mark draw apart on hover. */
+.site-nav .all-sites rect { transition: translate 0.3s var(--ease-out-expo); }
+.site-nav .all-sites:hover rect {
+  &:nth-child(1) { translate: -0.6px -0.6px; }
+  &:nth-child(2) { translate: 0.6px -0.6px; }
+  &:nth-child(3) { translate: -0.6px 0.6px; }
+  &:nth-child(4) { translate: 0.6px 0.6px; }
+}
+
+/* How far down the page you are. Stays empty on a page that does not scroll. */
+.scroll-line {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: var(--color-terracotta);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+@keyframes scroll-line { to { transform: scaleX(1); } }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .site-tile {
+    transform:
+      perspective(900px)
+      rotateX(calc(var(--py, 0) * -2.4deg))
+      rotateY(calc(var(--px, 0) * 2.4deg))
+      scale(var(--lift, 1));
+    transition: transform 0.35s var(--ease-soft);
+  }
+  .site-tile[data-active] { --lift: 1.02; }
+  .site-tile-text {
+    transform: translate(calc(var(--px, 0) * 3px), calc(var(--py, 0) * 3px));
+    transition: transform 0.35s var(--ease-soft);
+  }
+  .site-tile { animation: tile-in 0.8s var(--ease-out-expo) calc(100ms + var(--i, 0) * 90ms) backwards; }
+  .fade-in { animation: fade-in 0.2s ease-out; }
+  .settle-in, details[open] > :not(summary) { animation: settle-in 0.35s var(--ease-out-expo); }
+  :is(.group:hover, .group:focus-visible) .row-title, .row-title:hover { translate: 5px 0; }
+
+  /* Scroll: tied to the scrollbar, so it runs off the main thread, plays back
+     as you scroll up, and rests as soon as you do. */
+  @supports (animation-timeline: view()) and (animation-range: entry 0px entry 100%) {
+    /* Rows and headings rise as they enter. --i staggers neighbours. */
+    .reveal, .prose > :is(h2, h3, blockquote, pre, img) {
+      animation: rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0px entry min(100%, calc(130px + var(--i, 0) * 45px));
+    }
+    /* Ruled lines are drawn, from the left. */
+    .rule, .tick-rule {
+      transform-origin: 0 50%;
+      animation: draw var(--ease-soft) backwards;
+      animation-timeline: view();
+      animation-range: entry 100% cover 38%;
+    }
+    /* Photographs drift inside their frames. */
+    .shot { view-timeline: --shot; }
+    .shot img {
+      animation: settle-shot linear both;
+      animation-timeline: --shot;
+      animation-range: cover;
+    }
+    .scroll-line {
+      animation: scroll-line linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+
+/* Page transitions (MotionLayer sets data-travel). The old page leaves over
+   the new one, which is already in place and rising underneath. The header
+   and the birds stay where they are. */
+html[data-travel] .site-nav { view-transition-name: site-nav; }
+html[data-travel] [data-birds] { view-transition-name: birds; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 0.25s; }
+::view-transition-old(root) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: leave 0.18s ease-out both;
+}
+::view-transition-new(root) { mix-blend-mode: normal; animation: none; }
+@keyframes leave { to { opacity: 0; } }
+/* Into a tile: the camera walks up to it. */
+html[data-travel="in"]::view-transition-old(root) {
+  transform-origin: var(--travel-x, 50%) var(--travel-y, 50%);
+  animation: step-in 0.45s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes step-in {
+  35% { opacity: 1; }
+  to { opacity: 0; transform: scale(1.9); }
+}
+/* Back out to the four sites. */
+html[data-travel="out"]::view-transition-old(root) {
+  animation: step-out 0.35s var(--ease-soft) both;
+}
+@keyframes step-out { to { opacity: 0; transform: scale(0.93); } }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .page-rise { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
 
@@ -238,18 +409,3 @@ body {
 .prose pre code { background: transparent; padding: 0; }
 .prose img { border-radius: 0.75rem; margin: 1.75rem 0; box-shadow: var(--shadow-card); }
 .prose hr { border: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--color-tan-light), transparent); margin: 2.5rem 0; }
-
-/* ── Trajectory demo dots (Part Two) ──────────────────────────────────────── */
-/* Designed dot: soft border, light shadow, smooth hover lift. transform-box so
-   the SVG scale pivots on the dot itself, not the canvas origin. */
-.traj-dot {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 0.16s var(--ease-soft), filter 0.16s ease;
-  filter: drop-shadow(0 1px 1.5px rgba(26, 42, 26, 0.28));
-  cursor: pointer;
-}
-.traj-dot:hover {
-  transform: scale(1.22);
-  filter: drop-shadow(0 2px 4px rgba(26, 42, 26, 0.36));
-}

@@ -16,7 +16,7 @@ export default function BlogList({ posts }: { posts: BlogPreview[] }) {
         <Link
           key={post.slug}
           href={`/blog/${post.slug}`}
-          className="group card card-hover block w-full text-left p-6 overflow-hidden"
+          className="reveal group card card-hover block w-full text-left p-6 overflow-hidden"
         >
           <div className="flex items-start justify-between gap-4">
             <div>

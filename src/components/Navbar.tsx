@@ -15,7 +15,6 @@ const sections = [
 ];
 
 const pages = [
-  { href: "/demos", label: "Demos" },
   { href: "/journal", label: "Journal" },
 ];
 
@@ -67,20 +66,13 @@ export default function Navbar() {
         : "text-brown-light hover:text-terracotta after:w-0 hover:after:w-full"
     }`;
 
-  const handleSectionClick = (id: string) => {
-    setMobileOpen(false);
-    if (!isHome) {
-      window.location.href = `/home#${id}`;
-    }
-  };
-
   // The chooser at / is a page of its own, without the site's navigation.
   if (pathname === "/") return null;
 
   return (
     <>
       <nav
-        className="fixed top-0 left-0 right-0 z-50 border-b"
+        className="site-nav fixed top-0 left-0 right-0 z-50 border-b"
         style={{
           backgroundColor: "var(--color-paper)",
           borderBottomColor: "var(--color-line)",
@@ -157,6 +149,8 @@ export default function Navbar() {
             </div>
           )}
         </div>
+        {/* How far down the page you are, drawn along the header's edge. */}
+        <span aria-hidden className="scroll-line" />
       </nav>
 
       {/* Mobile drawer */}
@@ -189,7 +183,7 @@ export default function Navbar() {
                   key={s.id}
                   href={isHome ? `#${s.id}` : `/home#${s.id}`}
                   className="text-lg text-brown hover:text-terracotta transition-colors"
-                  onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); handleSectionClick(s.id); }}
+                  onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setMobileOpen(false); }}
                 >
                   {s.label}
                 </a>

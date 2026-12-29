@@ -14,7 +14,7 @@ Research readers (architecture and computation faculty, conference peers, lab co
 
 ## Product Purpose
 
-The personal portfolio of Armaan Kazi, a Georgia Tech student double majoring in Computer Science and Architecture. It exists to get him hired and to present his research. Success means a reader can find what he did, where, and when within a minute, and can open the real work (demos, papers, shipped tools) from there.
+The personal portfolio of Armaan Kazi, a Georgia Tech student double majoring in Computer Science and Architecture. It exists to get him hired and to present his research. Success means a reader can find what he did, where, and when within a minute, and can open the real work (papers, shipped tools) from there.
 
 ## Brand Personality
 
@@ -22,7 +22,7 @@ Rigorous, warm, inventive.
 
 - Rigorous: every fact, date and coordinate on the page is real and sourced. Nothing is decorative data.
 - Warm: a person, not a template. The existing humor in the copy stays.
-- Inventive: the builds (demos, Archipedia, Datum) should feel like they came from someone who makes unexpected things.
+- Inventive: the builds (Archipedia, Datum) should feel like they came from someone who makes unexpected things.
 
 ## Anti-references
 
@@ -34,7 +34,7 @@ Rigorous, warm, inventive.
 
 1. Facts in the open. Role, dates and place are visible without a click. Modals hold detail, not basics.
 2. Nothing fake. No coordinate, metric or label that is not tied to real data.
-3. The work is the imagery. Demos, papers and photographs carry the visual weight, not ambient decoration.
+3. The work is the imagery. Projects, papers and photographs carry the visual weight, not ambient decoration.
 4. His words only. Copy is edited by deletion, never ghostwritten.
 5. Commit to the palette. The green and the accent are used with intent, not as 2.5% washes.
 

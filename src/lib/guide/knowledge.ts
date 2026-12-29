@@ -1,6 +1,5 @@
 import { projects } from "../../../content/projects";
 import { workEntries } from "../../../content/work";
-import { demoCards } from "../../../content/demos";
 import { sites } from "../../../content/sites";
 import { getBlogPosts, getResearchEntries } from "@/lib/mdx";
 
@@ -30,7 +29,6 @@ const PAGE_LINKS: GuideLink[] = [
   { href: "/home#projects", label: "Projects" },
   { href: "/home#research", label: "Publications" },
   { href: "/about", label: "About" },
-  { href: "/demos", label: "Demos" },
   { href: "/journal", label: "Journal" },
 ];
 
@@ -48,7 +46,6 @@ function projectHref(p: (typeof projects)[number]): string {
 export function guideLinks(): GuideLink[] {
   const links: GuideLink[] = [...CONTACT_LINKS, ...PAGE_LINKS];
   for (const p of projects) links.push({ href: projectHref(p), label: p.title });
-  for (const d of demoCards) links.push({ href: d.url, label: `${d.company} demo` });
   for (const r of getResearchEntries()) links.push({ href: `/research/${r.slug}`, label: r.title });
   for (const b of getBlogPosts()) links.push({ href: `/blog/${b.slug}`, label: b.title });
   for (const s of sites) {
@@ -80,11 +77,6 @@ export function guideContext(): string {
   parts.push("## Projects (listed at /home#projects)");
   for (const p of projects) {
     parts.push(`- ${p.title} [${projectHref(p)}]: ${p.description} Built with: ${p.stack.join(", ")}.`);
-  }
-
-  parts.push("## Demos (listed at /demos)");
-  for (const d of demoCards) {
-    parts.push(`- ${d.company}: ${d.headline} [${d.url}]. ${d.pitch}`);
   }
 
   parts.push("## Publications and research (listed at /home#research)");
