@@ -51,7 +51,7 @@ export default async function Chooser() {
         </div>
       ), dark: false, surface: "bg-[var(--color-paper)]" },
     { site: portfolio, visual: <DraftingSheet />, dark: false, surface: "bg-[#F7F2E8]" },
-    { site: lab, visual: <LabField data={labFieldData()} />, dark: true, surface: "bg-[#0C120E]" },
+    { site: lab, visual: <LabField data={labFieldData()} />, dark: false, surface: "bg-[#F4F8F1]" },
     { site: workflow, visual: graph ? <SkillsGraph data={graph} /> : null, dark: false, surface: "bg-white" },
   ];
 
