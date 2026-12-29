@@ -29,7 +29,7 @@ CRITICAL: Your entire response must be a single valid JSON object. Do not includ
 export async function POST(request: Request) {
   try {
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-    const { base64, mediaType, content, context } = await request.json();
+    const { base64, content, context } = await request.json();
 
     // Build content blocks
     type ContentBlock =
@@ -39,13 +39,11 @@ export async function POST(request: Request) {
     const blocks: ContentBlock[] = [];
 
     if (base64) {
-      console.log('[fine-print] PDF mode - base64 length:', base64.length, 'mediaType:', mediaType);
       blocks.push({
         type: "document",
         source: { type: "base64", media_type: "application/pdf", data: base64 },
       });
     } else if (content && typeof content === "string" && content.trim().length > 0) {
-      console.log('[fine-print] Text mode - content length:', content.length, 'first 500 chars:', content.slice(0, 500));
       blocks.push({
         type: "document",
         source: { type: "text", media_type: "text/plain", data: content },
@@ -70,8 +68,6 @@ export async function POST(request: Request) {
     if (!textBlock || textBlock.type !== "text") {
       return Response.json({ error: "No response received from analysis." }, { status: 500 });
     }
-
-    console.log('[fine-print] Claude raw response:', textBlock.text.slice(0, 300));
 
     let cleanText = textBlock.text.trim();
     cleanText = cleanText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
