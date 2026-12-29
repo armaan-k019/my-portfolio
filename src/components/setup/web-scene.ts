@@ -363,8 +363,8 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   bubble.append(who, words, tail);
   bubble.style.opacity = "0";
   overlay.appendChild(bubble);
-  let talk = 0, met = false, line = 0, pointed = false;
-  const say = (i: number, seconds: number) => { line = i; words.textContent = SPIDER_LINES[i]; talk = seconds; };
+  let talk = 0, met = false, told = 0, pointed = false;
+  const say = (i: number, seconds: number) => { words.textContent = SPIDER_LINES[i]; talk = seconds; };
   const greet = () => { say(0, 4.5); if (!opt.reduced) spider.wave(); };
   const pointer = { x: 0, y: 0, on: false };
   const point = (yes: boolean) => {
@@ -431,7 +431,9 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     if (!was || e.type === "pointercancel" || Math.hypot(e.clientX - was.x, e.clientY - was.y) > 6) return;
     const [x, y] = local(e);
     if (was.node < 0 && onSpider(x, y)) {
-      say(met ? (line + 1) % SPIDER_LINES.length : 0, 4.5);
+      // The introduction once, then the other lines in turn, however often it
+      // is greeted in between.
+      say(met ? 1 + (told++ % (SPIDER_LINES.length - 1)) : 0, 4.5);
       met = true;
       if (!opt.reduced) spider.hop();
       return;
