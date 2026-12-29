@@ -96,7 +96,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     // Along the edge of the opening, then outward into the wall.
     const out = rand() ** 1.5 * 9;
     const run = rand() * 2 - 1, side = run < 0 ? -1 : 1, k = Math.abs(run);
-    let x: number, y: number, nx: number, ny: number, along: number;
+    let x: number, y: number, nx: number, along: number;
     if (k < 0.5) { // jambs
       y = archY - (k / 0.5) * 13;
       x = side * (openX + out); nx = -side; along = y;

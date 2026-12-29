@@ -137,6 +137,7 @@ html:has(.plain-type) {
   .coord { font-size: 0.75rem; letter-spacing: 0; }
   .nav-label { font-size: 0.875rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
   .display-lg { letter-spacing: -0.028em; }
+  :is(.display-lg, .display-md) { font-weight: 600; }
 }
 
 /* Thin ruled divider with a tipped accent, replaces chunky bars. */

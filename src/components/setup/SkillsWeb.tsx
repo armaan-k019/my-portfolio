@@ -6,7 +6,7 @@ import { SKILLS_REPO_URL } from "@/lib/skills-graph";
 import type { Focus, WebScene } from "./web-scene";
 
 // The ark-skills graph as a spider's web in the morning: every skill, agent,
-// and hook is a dewdrop, every coloured thread a reference from one file to
+// and hook is a dewdrop, every colored thread a reference from one file to
 // another. Pull a drop and the ones it is tied to move with it; pick one and
 // the spider walks there along the references. The panel beside it reads out
 // what the drop is. three.js and the scene load only when this mounts.
@@ -17,12 +17,14 @@ export default function SkillsWeb({ graph }: { graph: SkillGraph }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<WebScene | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [family, setFamily] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState<boolean | null>(null);
+  const pausedRef = useRef(false);
   const focusRef = useRef<Focus>({ selected: null, hovered: null, family: null });
 
   const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
@@ -41,7 +43,12 @@ export default function SkillsWeb({ graph }: { graph: SkillGraph }) {
     sceneRef.current?.setFocus(focusRef.current);
   }, [selected, hovered, family]);
 
-  useEffect(() => { sceneRef.current?.setPaused(paused); }, [paused]);
+  useEffect(() => {
+    pausedRef.current = paused;
+    sceneRef.current?.setPaused(paused);
+  }, [paused]);
+  // A new drop is read from the top.
+  useEffect(() => { panelRef.current?.scrollTo(0, 0); }, [selected]);
 
   useEffect(() => {
     const host = hostRef.current, overlay = overlayRef.current;
@@ -59,6 +66,7 @@ export default function SkillsWeb({ graph }: { graph: SkillGraph }) {
         if (!scene) return setFailed(true);
         sceneRef.current = scene;
         scene.setFocus(focusRef.current);
+        scene.setPaused(pausedRef.current);
       })
       .catch(() => { if (!dead) setFailed(true); });
     return () => {
@@ -104,7 +112,7 @@ export default function SkillsWeb({ graph }: { graph: SkillGraph }) {
         )}
       </div>
 
-      <aside className="border-t lg:border-t-0 lg:border-l border-terracotta/15 p-5 lg:h-[78vh] lg:overflow-y-auto">
+      <aside ref={panelRef} className="border-t lg:border-t-0 lg:border-l border-terracotta/15 p-5 lg:h-[78vh] lg:overflow-y-auto">
         {shown ? (
           <NodeDetail
             node={shown}
@@ -122,7 +130,7 @@ export default function SkillsWeb({ graph }: { graph: SkillGraph }) {
           <div>
             <p className="text-sm leading-relaxed text-brown">
               Each drop is a file: {count("skill")} skills, {count("agent")} subagents, and {count("hook")} hooks. The{" "}
-              {graph.edges.length} coloured threads are references between them. The pale silk just holds it up.
+              {graph.edges.length} colored threads are references between them. The pale silk just holds it up.
             </p>
             <p className="mt-5 mb-2 font-mono text-[11px] text-brown-light">Families</p>
             <ul className="grid grid-cols-2 gap-1 lg:block lg:space-y-0.5">
