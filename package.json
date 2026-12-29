@@ -13,8 +13,6 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.80.0",
     "@supabase/supabase-js": "^2.105.3",
-    "@tensorflow-models/depth-estimation": "^0.0.4",
-    "@tensorflow/tfjs": "^4.22.0",
     "@types/three": "^0.183.1",
     "@vercel/analytics": "^2.0.1",
     "d3-contour": "^4.0.2",
@@ -28,7 +26,6 @@
     "next-mdx-remote": "^6.0.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "react-leaflet": "^5.0.0",
     "recharts": "^3.8.1",
     "resend": "^6.10.0",
     "rhino3dm": "^8.17.0",

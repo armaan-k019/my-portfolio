@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
         destination: "/projects/datum",
         permanent: true,
       },
+      // The demos are gone; old links to them land on the website's home.
+      { source: "/demos/:path*", destination: "/home", permanent: true },
       // The lab is its own deploy; /lab is kept for old links.
       {
         source: "/lab",
@@ -21,11 +23,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  turbopack: {
-    resolveAlias: {
-      '@mediapipe/selfie_segmentation': './src/lib/mediapipe-stub.js',
-    },
-  },
+  // Says that building with Turbopack is meant, since there is a webpack config too.
+  turbopack: {},
   webpack: (config, { isServer }) => {
     config.experiments = { ...config.experiments, asyncWebAssembly: true };
     if (!isServer) {

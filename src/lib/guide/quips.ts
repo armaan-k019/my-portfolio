@@ -58,7 +58,6 @@ export const QUIPS: Quip[] = [
   { who: "thought", text: "Ask me where Armaan's projects are. I know a shortcut.", href: "/home#projects" },
   { text: "There is a contact form down there. We have never been allowed to use it.", href: "/home#contact" },
   { text: "Rumor has it there are publications on this site. Rumor is me. I am the rumor.", href: "/home#research" },
-  { text: "The demos page is where the fun computers live.", href: "/demos" },
   { who: "thought", text: "Antenna status: picking up mostly vibes." },
   { text: "I blink every three to six seconds. It is in my source code. I did not choose this." },
   { text: "Squash and stretch is not a workout plan. Or is it." },
@@ -85,7 +84,6 @@ export const QUIPS: Quip[] = [
   { who: "memory", text: `${T} thinks. I remember. Together we forget nothing and overthink everything.` },
   // Muni on his own, about something other than his memory.
   { who: "memory", text: "Honest review of this corner: good light, no snacks, one purple roommate." },
-  { who: "memory", text: "I rate every page I see. The demos get the most stars. Do not tell the journal.", href: "/demos" },
   { who: "memory", text: "If you scroll fast enough, I get a little seasick. Please continue." },
   { who: "memory", text: "Hot take: the best way to see this site is to ask us to take you somewhere. Try it." },
   { who: "memory", text: "My crest goes up when I am curious. It is up right now. What are you looking for?" },

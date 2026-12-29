@@ -17,7 +17,7 @@ export const sites: Site[] = [
   {
     index: "01",
     name: "Website",
-    blurb: "Profile, experience, projects, demos, photography, and writing.",
+    blurb: "Profile, experience, projects, photography, and writing.",
     href: "/home",
     note: "armaankazi.com/home",
     external: false,

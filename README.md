@@ -12,9 +12,8 @@ Structure
 src/app/ — routes (pages, API endpoints, layout)
 src/components/ — shared React components
 src/lib/ — utilities and shared logic
-content/ — structured data for demos, projects, and other content
+content/ — structured data for projects and other content
 public/ — static assets
-scripts/ — data scripts for the Goodfire demo
 
 Setup
 bash

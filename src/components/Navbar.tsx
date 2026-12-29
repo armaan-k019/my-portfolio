@@ -15,7 +15,6 @@ const sections = [
 ];
 
 const pages = [
-  { href: "/demos", label: "Demos" },
   { href: "/journal", label: "Journal" },
 ];
 

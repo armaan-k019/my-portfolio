@@ -24,21 +24,11 @@ Local setup: `cp .env.example .env.local`, fill the keys, `npm run dev`.
 
 Next.js 16 App Router, React 19, TypeScript, Tailwind v4, deployed on Vercel. See `AGENTS.md`: this Next.js version departs from older conventions, so read `node_modules/next/dist/docs/` before writing framework code.
 
-Four content systems feed the site, and knowing which one owns a page saves a lot of searching:
+Three content systems feed the site, and knowing which one owns a page saves a lot of searching:
 
 1. **`content/*.ts`** holds hand written TypeScript data modules (`projects.ts`, `work.ts`, `photos.ts`, `sites.ts`, `storybook.ts`). `content/projects.ts` is the registry that drives the projects index and the `/projects/[slug]` fallback renderer. A project appears on the site only if it has an entry here. It currently lists five: Archipedia, TidePool, Datum, Options vs. Polymarket, and Acoustic Form.
 2. **`content/blog/*.mdx` and `content/research/*.mdx`** are frontmatter driven MDX, read at build time through `src/lib/mdx.ts` (`gray-matter` plus `next-mdx-remote`). Adding a file is enough. There is no index to update.
 3. **`src/app/projects/<slug>/page.tsx`** are bespoke project pages that override the generic `[slug]` renderer. `fine-print` and `yield` are examples: routable, but absent from `content/projects.ts`, so unlisted on the projects index.
-4. **`src/app/demos/<slug>/`** are self contained recruiter facing demos, each with its own page, client components, and usually its own API route under `src/app/api/demos/<slug>/`.
-
-### Demo access model
-
-Two separate mechanisms, easy to confuse:
-
-- **Public demo cards.** `content/demos.ts` holds the `demoCards` array that `src/app/demos/page.tsx` renders (the site guide reads it too). This array, not `src/lib/demos.ts`, decides what is listed publicly. Currently five: Illoca, Rho, Midjourney, Clay, Warp. Every public demo calls Claude through a server-side route.
-- **Password gated demos.** DLR, Harmonic, Thinking Machines, Edison Scientific, Physical Intelligence, Goodfire, Fireworks AI, and Dream Labs are listed in `content/private-demos.ts` (server only) and gated server side by `src/proxy.ts` plus `src/lib/demo-gate.ts`. Their pages redirect to `/demos?locked=<slug>` and their API routes return 401 until the visitor types that demo's company name (case and spacing ignored, accepted names in `COMPANY_CODES`) into the access code box, which sets an HttpOnly cookie for that demo only. The optional `DEMOS_PASSWORD` is a master code that opens all of them. Company names are guessable by design; this hides the demos, it is not strong access control. To gate another demo, add its slug in all three places (the list, `GATED_DEMO_SLUGS` plus `COMPANY_CODES`, the proxy matcher).
-- **Access code demos.** `src/lib/demos.ts` maps a code string to a `DemoConfig`. Entering a code on `/demos` redirects to its `url`. Current codes: `mayodentalkeer`, `midjourney`, `terranox_2026`, `whop_2026`. Codes are client side and deliberately not secure, as the file comments say. Never put anything sensitive behind one.
-- Terranox and Whop have pages under `src/app/demos/` but no public card; they are reachable only through their access code, which is the intended state after the portfolio focus cuts. Midjourney is unusual in having both a public card and an access code that redirects to the same page.
 
 ### API routes
 
@@ -52,9 +42,13 @@ Tailwind v4 with an `@theme inline` block at the top of `src/app/globals.css`. D
 
 `src/app/layout.tsx` wraps every page in `Navbar`, `Footer`, `PlainType`, and `BirdGuide`. Changes there affect every route.
 
+### Motion
+
+One system for the whole site, in the "Motion" block of `globals.css` plus `src/components/MotionLayer.tsx` (press, click mark, page transitions). Use its classes on new pages: `.reveal` (with `--i` to stagger neighbours), `.rule`/`.tick-rule`, `.shot` around a photo, `.row-title` in a hoverable row, `data-press` on a tile covered by a link. Never start content hidden from JavaScript.
+
 ### Heavy client dependencies
 
-The repo carries Three.js, Leaflet, rhino3dm, and web-ifc for individual demos. `next.config.ts` enables async WebAssembly and disables `fs`/`path` fallbacks client side. Import these libraries dynamically inside the demo that needs them. Do not hoist them into shared code.
+The repo carries Three.js, Leaflet, rhino3dm, and web-ifc for individual pages. `next.config.ts` enables async WebAssembly and disables `fs`/`path` fallbacks client side. Import these libraries dynamically inside the page that needs them. Do not hoist them into shared code.
 
 ## Environment variables
 
@@ -79,7 +73,7 @@ git diff --name-only main
 
 **Verify after each change.** `npx tsc --noEmit` clean and `npm run build` succeeding before any work is called done.
 
-**Anti fabrication.** Never invent code, stack claims, screenshots, or feature descriptions that do not reflect what is actually in the repo. Descriptions of demos and projects must match the code. If unsure, ask instead of guessing. This applies with extra force to demo corpora (Illoca precedents): every entry gets verified individually against a real source, never generated in bulk from memory.
+**Anti fabrication.** Never invent code, stack claims, screenshots, or feature descriptions that do not reflect what is actually in the repo. Descriptions of projects must match the code. If unsure, ask instead of guessing. This applies with extra force to data sets: every entry gets verified individually against a real source, never generated in bulk from memory.
 
 **Stop and ask tripwires.** Stop and ask before proceeding if a change would touch more than 15 to 20 files outside its stated scope, delete tracked content, or alter `src/app/layout.tsx` or `src/app/globals.css` as a side effect of unrelated work.
 

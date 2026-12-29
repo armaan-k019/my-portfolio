@@ -55,20 +55,6 @@ const other = (b: BirdId): BirdId => (b === "thought" ? "memory" : "thought");
 // Three.js loads only once the birds are actually shown.
 const GuideBird3D = dynamic(() => import("./GuideBird3D").then((m) => m.GuideBird3D), { ssr: false });
 
-// The Illoca demo keeps the birds it has always had: that page stays exactly as
-// it is, so restyling the birds must not reach it. `classic/` is their earlier
-// code, unchanged. Delete it and this block if that page may ever follow.
-const ClassicBird3D = dynamic(() => import("./classic/GuideBird3D").then((m) => m.GuideBird3D), { ssr: false });
-const CLASSIC_COLORS = {
-  memory: { bodyColor: "#2E9968", lightColor: "#B8ECCD" },
-  thought: { bodyColor: "#8463D4", lightColor: "#D8CAFB" },
-};
-const CLASSIC_TUNING = {
-  memory: { ...BIRDS[0].tuning, ...CLASSIC_COLORS.memory },
-  thought: { ...BIRDS[1].tuning, ...CLASSIC_COLORS.thought },
-};
-const keepsClassicBirds = (path: string) => path === "/demos/illoca" || path.startsWith("/demos/illoca/");
-
 const SUGGESTIONS = [
   "How can I get in contact with Armaan?",
   "Where are Armaan's projects?",
@@ -486,30 +472,24 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
         >
           &times;
         </button>
-        {BIRDS.map((b, i) => {
-          const shared = {
-            state: birdState,
-            size,
-            onClick: toggleOpen,
-            title: open ? "Close the guide" : `${BIRD_NAMES[b.id]}: ask us about Armaan`,
-            registerApi: (api: BotApi | null) => {
-              apiRef.current[b.id] = api;
-            },
-          };
-          return (
-            <div
-              key={b.id}
-              className="pointer-events-auto"
-              style={i > 0 ? { marginLeft: -size * BIRD_OVERLAP_FRACTION } : undefined}
-            >
-              {keepsClassicBirds(pathname) ? (
-                <ClassicBird3D {...shared} tuning={CLASSIC_TUNING[b.id]} />
-              ) : (
-                <GuideBird3D {...shared} tuning={b.tuning} />
-              )}
-            </div>
-          );
-        })}
+        {BIRDS.map((b, i) => (
+          <div
+            key={b.id}
+            className="pointer-events-auto"
+            style={i > 0 ? { marginLeft: -size * BIRD_OVERLAP_FRACTION } : undefined}
+          >
+            <GuideBird3D
+              state={birdState}
+              size={size}
+              tuning={b.tuning}
+              onClick={toggleOpen}
+              title={open ? "Close the guide" : `${BIRD_NAMES[b.id]}: ask us about Armaan`}
+              registerApi={(api) => {
+                apiRef.current[b.id] = api;
+              }}
+            />
+          </div>
+        ))}
       </div>
     </div>
   );
