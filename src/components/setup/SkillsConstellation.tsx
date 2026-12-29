@@ -75,6 +75,9 @@ export default function SkillsConstellation({ graph }: { graph: SkillGraph }) {
       controls.maxDistance = 44;
       controls.autoRotate = !reduced;
       controls.autoRotateSpeed = 0.45;
+      controls.enableZoom = false;
+      // OrbitControls claims every touch; vertical swipes belong to the page
+      renderer.domElement.style.touchAction = "pan-y";
 
       scene.add(new THREE.AmbientLight(0xffffff, 0.55));
       const key = new THREE.PointLight(0xffffff, 60, 0, 1.6);
@@ -261,14 +264,24 @@ export default function SkillsConstellation({ graph }: { graph: SkillGraph }) {
       apiRef.current = { setFocus: applyFocus };
       applyFocus(focusRef.current);
 
+      // Back the camera off until the whole graph fits, in a wide frame or a
+      // tall one, until the visitor takes over the view.
+      const reach = Math.max(...pos.map((p) => p.length()));
+      let touched = false;
       const resize = () => {
         const w = mount.clientWidth, h = mount.clientHeight;
         renderer.setSize(w, h);
         camera.aspect = w / Math.max(1, h);
         camera.updateProjectionMatrix();
+        if (touched) return;
+        const tan = Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect);
+        const fit = (reach * (camera.aspect < 1 ? 1.12 : 1.15)) / tan;
+        camera.position.setLength(fit);
+        controls.maxDistance = fit * 1.6;
+        // fog thins with distance so a far camera does not wash the graph out
+        (scene.fog as InstanceType<typeof THREE.FogExp2>).density = 0.75 / fit;
       };
       resize();
-      if (camera.aspect < 1) camera.position.setLength(27 / Math.max(0.6, camera.aspect));
       const ro = new ResizeObserver(resize);
       ro.observe(mount);
 
@@ -290,14 +303,21 @@ export default function SkillsConstellation({ graph }: { graph: SkillGraph }) {
         renderer.domElement.style.cursor = id ? "pointer" : "grab";
         setHovered((prev) => (prev === id ? prev : id));
       };
-      const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY });
+      const onDown = (e: PointerEvent) => {
+        down = { x: e.clientX, y: e.clientY };
+        touched = true;
+        controls.enableZoom = true;
+      };
       const onUp = (e: PointerEvent) => {
         if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
         const id = pick(e);
         setSelected((prev) => (id === null ? null : prev === id ? null : id));
         setFamily(null);
       };
-      const onLeave = () => setHovered(null);
+      const onLeave = () => {
+        controls.enableZoom = false;
+        setHovered(null);
+      };
       const el = renderer.domElement;
       el.addEventListener("pointermove", onMove);
       el.addEventListener("pointerdown", onDown);
@@ -381,7 +401,8 @@ export default function SkillsConstellation({ graph }: { graph: SkillGraph }) {
         renderer.render(scene, camera);
 
         const w = mount.clientWidth, h = mount.clientHeight;
-        familyEls.forEach(({ id, el: span }) => placeLabel(span, familyLabelPos.get(id)!, w, h, 1));
+        // on a narrow frame the family names collide; the legend below names them
+        familyEls.forEach(({ id, el: span }) => placeLabel(span, familyLabelPos.get(id)!, w, h, w < 640 ? 0 : 1));
         nodes.forEach((n, i) => {
           const span = nodeEls[i];
           const lbl = labelTarget[i];
@@ -440,12 +461,12 @@ export default function SkillsConstellation({ graph }: { graph: SkillGraph }) {
   };
 
   return (
-    <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-0 overflow-hidden rounded-sm border border-[#1F2B24] bg-[#0A100D] text-[#E6EEE8]">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-0 overflow-hidden rounded-2xl border border-[#1F2B24] bg-[#0A100D] text-[#E6EEE8] shadow-[var(--shadow-float)]">
       <div
         ref={mountRef}
         role="img"
         aria-label={`A 3D map of ${graph.nodes.length} skills, subagents, and hooks, grouped into ${graph.families.length} families, with ${graph.edges.length} references between them.`}
-        className="relative h-[62vh] min-h-[440px] lg:h-[72vh] cursor-grab active:cursor-grabbing touch-none"
+        className="relative h-[52vh] min-h-[360px] sm:h-[62vh] lg:h-[72vh] cursor-grab active:cursor-grabbing"
       >
         <div ref={overlayRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
         {noWebGL && (
@@ -454,7 +475,8 @@ export default function SkillsConstellation({ graph }: { graph: SkillGraph }) {
           </p>
         )}
         <p className="pointer-events-none absolute left-4 bottom-3 font-mono text-[10px] tracking-[0.14em] uppercase text-[#6F8578]">
-          Drag to orbit · scroll to zoom · tap a node
+          <span className="sm:hidden">Swipe sideways to turn · tap a node</span>
+          <span className="hidden sm:inline">Drag to orbit · click, then scroll to zoom</span>
         </p>
       </div>
 
@@ -478,7 +500,7 @@ export default function SkillsConstellation({ graph }: { graph: SkillGraph }) {
               {counts.skill} skills, {counts.agent} subagents, and {counts.hook} hooks, with {graph.edges.length} references between them.
             </p>
             <p className="mt-6 font-mono text-[10px] tracking-[0.16em] uppercase text-[#6F8578] mb-3">Families</p>
-            <ul className="space-y-1">
+            <ul className="grid grid-cols-2 gap-1 lg:block lg:space-y-1">
               {graph.families.map((f) => {
                 const on = family === f.id;
                 const size = graph.nodes.filter((n) => n.family === f.id).length;
@@ -491,9 +513,9 @@ export default function SkillsConstellation({ graph }: { graph: SkillGraph }) {
                         setSelected(null);
                         setFamily(on ? null : f.id);
                       }}
-                      className={`flex w-full items-center gap-3 rounded-sm px-2 py-1.5 text-left text-sm transition-colors ${on ? "bg-white/[0.06] text-white" : "text-[#C9D6CE] hover:bg-white/[0.04]"}`}
+                      className={`flex min-h-10 lg:min-h-9 w-full items-center gap-3 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-colors ${on ? "border-white/20 bg-white/[0.08] text-white" : "border-transparent text-[#C9D6CE] hover:bg-white/[0.05]"}`}
                     >
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: f.color, boxShadow: `0 0 10px ${f.color}` }} />
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: f.color, boxShadow: `0 0 10px ${f.color}` }} />
                       {f.label}
                       <span className="ml-auto font-mono text-xs text-[#6F8578]">{size}</span>
                     </button>

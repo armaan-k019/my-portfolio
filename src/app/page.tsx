@@ -5,6 +5,7 @@ import SectionCut from "@/components/section-cut/SectionCut";
 import DraftingSheet from "@/components/chooser/DraftingSheet";
 import LabField from "@/components/chooser/LabField";
 import SkillsGraph, { type SkillsGraphData } from "@/components/chooser/SkillsGraph";
+import { labFieldData } from "@/lib/corvid";
 import SignatureMark from "@/components/SignatureMark";
 
 export const metadata: Metadata = {
@@ -50,7 +51,7 @@ export default async function Chooser() {
         </div>
       ), dark: false, surface: "bg-[var(--color-paper)]" },
     { site: portfolio, visual: <DraftingSheet />, dark: false, surface: "bg-[#F7F2E8]" },
-    { site: lab, visual: <LabField />, dark: true, surface: "bg-[#0C120E]" },
+    { site: lab, visual: <LabField data={labFieldData()} />, dark: true, surface: "bg-[#0C120E]" },
     { site: workflow, visual: graph ? <SkillsGraph data={graph} /> : null, dark: false, surface: "bg-white" },
   ];
 
