@@ -98,10 +98,7 @@ export async function POST(request: Request) {
     const body = await request.json() as { transactions: Transaction[]; scenario?: string };
     const { transactions, scenario } = body;
 
-    console.log("drift-detect: ANTHROPIC_API_KEY defined:", !!process.env.ANTHROPIC_API_KEY, "| transactions received:", transactions?.length ?? 0, "| scenario:", scenario ?? "A");
-
     const summary = aggregateTransactions(transactions ?? []);
-    console.log("drift-detect: aggregated to", summary.length, "vendor summaries");
 
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     const systemPrompt = scenario === "B" ? SYSTEM_PROMPT_B : SYSTEM_PROMPT_A;

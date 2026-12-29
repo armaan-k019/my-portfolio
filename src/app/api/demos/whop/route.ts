@@ -1,9 +1,6 @@
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  console.log("[whop/roast] hit");
-  console.log("[whop/roast] key present:", !!process.env.ANTHROPIC_API_KEY);
-
   try {
     const body = await request.json() as {
       pageCopy: string;
@@ -11,8 +8,6 @@ export async function POST(request: Request) {
       price: string;
       hasAffiliate: boolean;
     };
-
-    console.log("[whop/roast] niche:", body.niche, "price:", body.price);
 
     const prompt = `Analyze this Whop product page and return a brutally honest conversion audit grounded in the Whop category this product competes in.
 
@@ -140,8 +135,6 @@ Return ONLY this JSON object. No markdown, no preamble, no code blocks:
     clearTimeout(timer);
 
     const raw = await apiRes.text();
-    console.log("[whop/roast] status:", apiRes.status);
-    console.log("[whop/roast] raw:", raw.slice(0, 400));
 
     if (!apiRes.ok) {
       return Response.json({ error: `Anthropic API error ${apiRes.status}: ${raw.slice(0, 200)}` }, { status: 500 });
@@ -157,7 +150,6 @@ Return ONLY this JSON object. No markdown, no preamble, no code blocks:
     }
 
     const parsed = JSON.parse(text.slice(start, end));
-    console.log("[whop/roast] parsed ok, grade:", parsed.overall_grade);
     return Response.json({ result: parsed });
   } catch (err) {
     console.error("[whop/roast] caught error:", err);

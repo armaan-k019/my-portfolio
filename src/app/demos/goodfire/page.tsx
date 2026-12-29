@@ -39,7 +39,6 @@ interface Vectors {
 }
 
 interface Run {
-  seed: number;
   acts: Float64Array[]; // per sentence, all 288
   cards: FeatureCard[];
   trainMax: number[];
@@ -149,7 +148,7 @@ export default function GoodfirePage() {
         const trainActs = TRAIN_IDX.map((i) => acts[i]);
         const cards = pickFeatures(TRAIN_IDX.map((i) => SENTENCES[i].text), trainActs, DEFAULT_CONFIG.features);
         const trainMax = Array.from({ length: DEFAULT_CONFIG.features }, (_, j) => Math.max(...trainActs.map((a) => a[j])));
-        setRun({ seed: s, acts, cards, trainMax });
+        setRun({ acts, cards, trainMax });
         requestLabels(cards, mine);
       };
       setTimeout(tick, 0);

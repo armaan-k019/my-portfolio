@@ -15,6 +15,8 @@
 /test-results/
 /playwright-report/
 /e2e/.auth/
+# written by the e2e specs on every run
+/docs/datum/screenshots/**/*.png
 
 # next.js
 /.next/

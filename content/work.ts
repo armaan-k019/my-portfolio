@@ -13,7 +13,6 @@ export interface WorkEntry {
   summary: string;
   link?: string;
   links?: { label: string; url: string }[];
-  cardBg?: string;
   type?: "studentOrg" | "research" | "award";
 }
 
@@ -26,7 +25,6 @@ export const workEntries: WorkEntry[] = [
     summary: "",
     link: "https://illoca.com/",
     links: [{ label: "Demo: The Precedent Interpreter", url: "/demos/illoca" }],
-    cardBg: "#ffffff",
   },
   {
     name: "Rho",
@@ -35,7 +33,6 @@ export const workEntries: WorkEntry[] = [
     dates: "2026 – Present",
     summary: "Meter, AI native ATS: prototype to production across sourcing, scheduling, offer; headcount as a financial object: seats as budget lines, persistent IDs across backfills + promotions, vacancy ledger; interview panel scheduler against per interviewer availability; candidate synthesis engine: applications + interview feedback",
     link: "https://www.rho.co/",
-    cardBg: "#ffffff",
   },
   {
     name: "Jeeves",
@@ -44,7 +41,6 @@ export const workEntries: WorkEntry[] = [
     dates: "Sep 2025 – May 2026",
     summary: "competitive intelligence agent: autonomous monitoring of competitor pricing, product changes, market activity across North + South American fintech; AI first transformation: opportunity prototypes with the research team; prompt engineering, hypothesis driven experimentation, model fine tuning, transcription pipelines for internal AI services",
     link: "https://www.tryjeeves.com/",
-    cardBg: "#ffffff",
   },
   {
     name: "Pre- and Post-",
@@ -54,7 +50,6 @@ export const workEntries: WorkEntry[] = [
     summary: "",
     link: "",
     links: [{ label: "Pre- and Post-", url: "https://preandpost.net/" }],
-    cardBg: "#ffffff",
     type: "research",
   },
   {
@@ -68,7 +63,6 @@ export const workEntries: WorkEntry[] = [
       { label: "Shape Computation Lab", url: "https://shape.gatech.edu/" },
       { label: "Shape Machine", url: "https://shapemachine.design.gatech.edu/" },
     ],
-    cardBg: "#ffffff",
     type: "research",
   },
   {
@@ -79,7 +73,6 @@ export const workEntries: WorkEntry[] = [
     summary: "evidence based research: cognitive + emotional benefits of horticulture therapy for elderly residents; therapeutic horticulture space: sensory engagement, accessibility, measurable wellbeing outcomes; research findings to spatial design decisions",
     link: "",
     links: [{ label: "A.G. Rhodes", url: "https://www.agrhodes.org/" }],
-    cardBg: "#ffffff",
     type: "research",
   },
   {
@@ -90,7 +83,6 @@ export const workEntries: WorkEntry[] = [
     summary: "single day service event, one of the Southeast's largest: 1,500 to 2,000+ volunteers annually, 50+ Atlanta nonprofit partners; logistics + community outreach; 25+ year organization, Homecoming Week programming",
     link: "",
     links: [{ label: "TEAM Buzz", url: "https://civic-engagement.gatech.edu/service-organizations/team-buzz" }],
-    cardBg: "#ffffff",
     type: "studentOrg",
   },
   {
@@ -104,7 +96,6 @@ export const workEntries: WorkEntry[] = [
       { label: "Trading Club @ GT", url: "https://www.tradingclubgt.com/" },
       { label: "Project: Options vs. Polymarket", url: "/projects/options-consistency" },
     ],
-    cardBg: "#ffffff",
     type: "studentOrg",
   },
   {
@@ -115,7 +106,6 @@ export const workEntries: WorkEntry[] = [
     summary: "Green Labs documentation standard: sustainable operations guidelines for campus buildings + research facilities; high impact areas with campus stakeholders: energy reduction, waste management, material efficiency; replicable framework adaptable beyond Georgia Tech",
     link: "",
     links: [{ label: "ElectrifyGT", url: "https://gatech.campuslabs.com/engage/organization/electrify-gt" }],
-    cardBg: "#ffffff",
     type: "studentOrg",
   },
   {
@@ -125,7 +115,6 @@ export const workEntries: WorkEntry[] = [
     dates: "Sep 2024 – May 2025",
     summary: "ML resource forecasting: workforce movement + company diversification via architectural space planning principles; data preprocessing pipelines; model evaluation across multiple forecasting horizons; model outputs to planning recommendations for leadership",
     link: "https://www.ncrvoyix.com/",
-    cardBg: "#ffffff",
   },
   {
     name: "Sweet Frog",
@@ -134,7 +123,6 @@ export const workEntries: WorkEntry[] = [
     dates: "Jul 2022 – Aug 2024",
     summary: "daily store operations, staff coordination, customer experience, quality standards at a high volume location; certified frozen yogurt enthusiast, self proclaimed mixologist",
     link: "https://www.sweetfrog.com/",
-    cardBg: "#ffffff",
   },
   {
     name: "AIAS",
@@ -144,7 +132,6 @@ export const workEntries: WorkEntry[] = [
     summary: "chapter operations + communication channels; studio programming recommendations; liaison to secretary across two years",
     link: "",
     links: [{ label: "AIAS at Georgia Tech", url: "https://arch.gatech.edu/student-organizations" }],
-    cardBg: "#ffffff",
     type: "studentOrg",
   },
   // Awards. Names and roles as the owner gave them on 2026-10-06; years and

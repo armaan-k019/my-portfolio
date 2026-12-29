@@ -6,8 +6,6 @@ import { CSS_VAR_COLORS } from "@/components/ThemeToggle";
 import CompanyThemeStyle from "@/components/CompanyThemeStyle";
 import TrajectoryDemo from "./trajectory/TrajectoryDemo";
 
-const RHO_ORANGE = "#2d5a27";
-
 
 const COMPANY_THEME_CSS = `
 .company-theme {

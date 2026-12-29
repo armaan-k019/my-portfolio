@@ -33,13 +33,6 @@ export const STRATEGIES: Strategy[] = [
   { id: "both", label: "Targeted + personalized", personal: true, targeted: true },
 ];
 
-export const STRATEGY_INDEX: Record<StrategyId, number> = {
-  spray: 0,
-  cosmetic: 1,
-  targeted: 2,
-  both: 3,
-};
-
 // ─── Parameters ───────────────────────────────────────────────────────────────
 
 export interface Params {
@@ -380,12 +373,4 @@ export function step(sim: Sim): boolean {
   });
   sim.day++;
   return true;
-}
-
-export function runAll(params: Params): Sim {
-  const sim = createSim(params);
-  while (step(sim)) {
-    /* advance */
-  }
-  return sim;
 }
