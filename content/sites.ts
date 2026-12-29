@@ -35,7 +35,7 @@ export const sites: Site[] = [
   {
     index: "03",
     name: "Lab",
-    blurb: "corvid, a multi-agent research lab over a corpus of academic papers.",
+    blurb: "Corvid, an all in one tool for cross-domain research: it reads papers, maps how fields connect, and tests the links.",
     href: "https://lab.armaankazi.com",
     note: "lab.armaankazi.com",
     external: true,
