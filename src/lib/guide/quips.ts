@@ -50,7 +50,7 @@ const LAST_UPDATED_QUIP = lastUpdatedQuip();
 export const QUIPS: Quip[] = [
   { text: "I am technically a bird. I have filed the paperwork." },
   { text: "Bird? Robot? Egg with ambition? Yes." },
-  { text: "My flippers are decorative. My opinions are load-bearing." },
+  { text: "My wings are decorative. My opinions are load-bearing." },
   { text: "We were built in a research lab. We mostly research snacks." },
   { text: "I have no legs to speak of. I waddle on pure confidence." },
   { who: "thought", text: "If you click us we answer questions. If you don't, we keep waddling. Your call." },
@@ -63,7 +63,7 @@ export const QUIPS: Quip[] = [
   { text: "I blink every three to six seconds. It is in my source code. I did not choose this." },
   { text: "Squash and stretch is not a workout plan. Or is it." },
   { who: "thought", text: "Fun fact: I am rendered in real time. Every frame of me is a fresh frame of me." },
-  { text: "Do not tell anyone, but my belly panel is just very confident paint." },
+  { text: "Do not tell anyone, but my lighter half is just very confident paint." },
   { text: "I would fly, but I was rigged by an architect. Structural concerns." },
   { text: "Hello from the bottom right corner. Lovely down here. Great views of your scroll bar." },
   { text: "My beak is mostly for emphasis." },

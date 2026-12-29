@@ -41,8 +41,8 @@ const STAY_PUT: Partial<BotTuning> = { wanderRadius: 0.25, waddleSpeed: 0.7 };
 // Memory sits on the left, thought on the right next to the chat. Tunings are
 // module constants so the bird does not re-apply them on every render.
 const BIRDS: Bird[] = [
-  { id: "memory", tuning: { bodyColor: "#2E9968", profile: "playful", headgear: "crest", build: 0.92, eyeSize: 1.08, ...STAY_PUT } },
-  { id: "thought", tuning: { bodyColor: "#8463D4", profile: "curious", glasses: true, build: 1.1, eyeSize: 0.92, ...STAY_PUT } },
+  { id: "memory", tuning: { bodyColor: "#2E9968", lightColor: "#B8ECCD", profile: "playful", headgear: "crest", build: 0.94, eyeSize: 1.08, headTilt: 0.07, ...STAY_PUT } },
+  { id: "thought", tuning: { bodyColor: "#8463D4", lightColor: "#D8CAFB", profile: "curious", glasses: true, build: 1.06, headTilt: -0.06, ...STAY_PUT } },
 ];
 // Speaker label colors, darker than the bodies so they read on the bubble.
 const LABEL_CLASS: Record<BirdId, string> = { thought: "text-[#5B3BA3]", memory: "text-[#1F6B48]" };
