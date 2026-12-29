@@ -150,6 +150,7 @@ export const workEntries: WorkEntry[] = [
     role: "Fellow + Ambassador",
     dates: "",
     summary: "",
+    link: "https://www.scheller.gatech.edu/news/ray-c-anderson-center-for-sustainable-business/the-ray-c-anderson-center-for-sustainable-business-announces-2026-27-scheller-college-sustainability-fellows-and-ambassadors.html",
     links: [
       {
         label: "Scheller Sustainability Fellows + Ambassadors",
