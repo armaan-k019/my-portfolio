@@ -176,7 +176,8 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const spider = makeSpider(renderer, tall ? 0.95 : 0.84);
+  const NANSI = tall ? 0.66 : 0.56;
+  const spider = makeSpider(renderer, NANSI);
   rig.add(spider.group);
   trash.push(spider);
   let perch = hub, walk: { path: { node: number; edge: number }[]; step: number; u: number; pace: number } | null = null, rest = 3.5;
@@ -345,9 +346,13 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     }
     return best;
   };
-  const onSpider = (x: number, y: number) => {
-    const [a, b] = project(spider.group.position);
-    return Math.hypot(a - x, b - y) < 30;
+  // Small, so a finger gets some room around it, and whichever of Nansi and
+  // the drop underneath is nearer gets the tap.
+  const onSpider = (x: number, y: number, touch: boolean) => {
+    const [a, b] = project(spider.group.position), d = Math.hypot(a - x, b - y);
+    if (d > (touch ? 26 : 20)) return false;
+    const [p, q] = project(now[perch]);
+    return d <= Math.hypot(p - x, q - y);
   };
   // What Nansi says, in the birds' bubble: an introduction once the hall is up,
   // the same when pointed at, and something else each time it is clicked.
@@ -386,8 +391,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     if (held) return drag(e);
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) clearTimeout(hold);
     if (e.pointerType !== "mouse" || down) return;
-    const [x, y] = local(e), i = pick(x, y, false);
-    const over = i < 0 && onSpider(x, y);
+    const [x, y] = local(e), over = onSpider(x, y, false), i = over ? -1 : pick(x, y, false);
     Object.assign(pointer, { x, y, on: true });
     point(over);
     el.style.cursor = i >= 0 || over ? "pointer" : "grab";
@@ -403,7 +407,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   // finger has to rest on it a moment first, so a swipe still scrolls the page.
   const onDown = (e: PointerEvent) => {
     if (e.button !== 0 || !e.isPrimary) return;
-    const [x, y] = local(e), i = pick(x, y, e.pointerType !== "mouse");
+    const touch = e.pointerType !== "mouse", [x, y] = local(e), i = onSpider(x, y, touch) ? -1 : pick(x, y, touch);
     down = { x: e.clientX, y: e.clientY, node: i };
     if (i >= 0 && !opt.reduced) {
       if (e.pointerType === "mouse") {
@@ -430,7 +434,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     el.style.cursor = "grab";
     if (!was || e.type === "pointercancel" || Math.hypot(e.clientX - was.x, e.clientY - was.y) > 6) return;
     const [x, y] = local(e);
-    if (was.node < 0 && onSpider(x, y)) {
+    if (was.node < 0 && onSpider(x, y, e.pointerType !== "mouse")) {
       // The introduction once, then the other lines in turn, however often it
       // is greeted in between.
       say(met ? 1 + (told++ % (SPIDER_LINES.length - 1)) : 0, 4.5);
@@ -549,7 +553,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
       }
     } else {
       spot.copy(now[perch]);
-      spot.y += size[perch] + 0.62; spot.z += 0.7;
+      spot.y += size[perch] + NANSI * 0.74; spot.z += 0.7;
       if (!opt.reduced && !focus.selected && talk <= 0 && (met || t > 12) && (rest -= step) < 0 && tied[perch].length) {
         const t2 = tied[perch][Math.floor(rand() * tied[perch].length)];
         walk = { path: [t2], step: 0, u: 0, pace: 0.55 };
