@@ -58,7 +58,7 @@ function PrivateSection({
     }
 
     const config: DemoConfig | undefined = demos[trimmed] ?? demos[normalized];
-    if (config) {
+    if (config?.url) {
       sessionStorage.setItem("demo_access", trimmed);
       router.push(config.url);
       return;
