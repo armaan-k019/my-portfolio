@@ -78,7 +78,7 @@ export const workEntries: WorkEntry[] = [
     name: "TEAM Buzz",
     logo: "/logos/teambuzz.png",
     role: "Executive Board",
-    dates: "Aug 2025 – Present",
+    dates: "Aug 2025 – Dec 2026",
     summary: "single day service event, one of the Southeast's largest: 1,500 to 2,000+ volunteers annually, 50+ Atlanta nonprofit partners; logistics + community outreach; 25+ year organization, Homecoming Week programming",
     link: "",
     links: [{ label: "TEAM Buzz", url: "https://civic-engagement.gatech.edu/service-organizations/team-buzz" }],
