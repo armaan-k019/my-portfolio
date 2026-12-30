@@ -556,8 +556,11 @@ export function GuideBird3D({
     renderer.domElement.style.pointerEvents = "none";
     mount.appendChild(renderer.domElement);
     // Phones take drawing contexts back when memory runs short.
+    // The flat bird takes over for good, so the drawing loop ends.
+    let lost = false;
     renderer.domElement.addEventListener("webglcontextlost", () => {
       if (disposed) return;
+      lost = true;
       renderer.domElement.style.display = "none";
       setNoWebGL(true);
     });
@@ -791,7 +794,7 @@ export function GuideBird3D({
     let lastState: GuideBirdState = stateRef.current;
 
     const animate = () => {
-      if (disposed) return;
+      if (disposed || lost) return;
       raf = requestAnimationFrame(animate);
       if (offscreen) return;
       const now = performance.now();

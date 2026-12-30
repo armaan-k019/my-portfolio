@@ -26,6 +26,9 @@ const HEADER_PX = 64;
 // On a phone the birds would stand on what you are reading, so they duck below
 // the bottom edge: this much of them shows, and none while you scroll down.
 const PEEK_PX = 40;
+// Less height than this above the keyboard (a phone turned sideways) and the
+// chat takes all of it, over the header, with the birds out of the way.
+const TIGHT_PX = 320;
 // Quips: the first comes a little after load, then occasionally, never while
 // the chat is open or the tab is hidden.
 const FIRST_QUIP_MS = 7_000;
@@ -407,6 +410,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
         // Above the keyboard when it is up, and no taller than what is left.
         if (view) {
           el.style.setProperty("--view-height", `${view.height}px`);
+          el.toggleAttribute("data-tight", view.height < TIGHT_PX);
           lift = Math.max(0, el.getBoundingClientRect().bottom + lift - (view.offsetTop + view.height - 8));
         }
         put("", "", -lift);
@@ -424,6 +428,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
     };
     const queue = () => { raf ||= requestAnimationFrame(place); };
     lift = 0;
+    el.removeAttribute("data-tight");
     put("", "", 0);
     place();
     const sized = new ResizeObserver(queue);
@@ -460,12 +465,13 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
   }
 
   return (
-    <div ref={standRef} data-birds className="pointer-events-none fixed bottom-2 right-2 z-40 flex flex-col items-end sm:bottom-4 sm:right-4">
+    <div ref={standRef} data-birds className="data-tight:z-[60] pointer-events-none fixed bottom-2 right-2 z-40 flex flex-col items-end sm:bottom-4 sm:right-4">
       {open && (
         <div
           role="dialog"
           aria-label={`Ask ${BIRD_NAMES.thought} and ${BIRD_NAMES.memory}`}
-          className="pointer-events-auto mb-2 flex max-h-[min(520px,70vh)] max-sm:max-h-[min(520px,calc(var(--view-height,100dvh)-10rem))] w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl border border-[#16241A]/10 bg-[#FBFCFA] text-[#16241A] shadow-[0_30px_60px_-24px_rgba(26,42,26,0.35)]"
+          // By script rather than by width: a phone turned sideways is still one.
+          className={`${phone ? "max-h-[min(520px,calc(var(--view-height,100dvh)-10rem))] in-data-tight:max-h-[calc(var(--view-height)-1.75rem)] in-data-tight:mb-0" : "max-h-[min(520px,70vh)]"} pointer-events-auto mb-2 flex w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl border border-[#16241A]/10 bg-[#FBFCFA] text-[#16241A] shadow-[0_30px_60px_-24px_rgba(26,42,26,0.35)]`}
         >
           <div className="flex items-center justify-between border-b border-[#16241A]/10 px-4 py-2.5">
             <p className="font-mono text-[11px] uppercase tracking-wider text-[#4A6B4A]">Ask {BIRD_NAMES.thought} &amp; {BIRD_NAMES.memory}</p>
@@ -579,7 +585,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
         </div>
       )}
 
-      <div className="relative flex items-end">
+      <div className="in-data-tight:hidden relative flex items-end">
         <button
           type="button"
           onClick={hide}
