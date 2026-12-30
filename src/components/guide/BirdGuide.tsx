@@ -20,6 +20,9 @@ const BIRD_SIZE_PX = 104;
 const BIRD_SIZE_MOBILE_PX = 76;
 // The pair overlaps a little so it reads as two birds together.
 const BIRD_OVERLAP_FRACTION = 0.22;
+// How far the toes are from the bottom of a bird's box.
+const FEET_FRACTION = 0.13;
+const HEADER_PX = 64;
 // Quips: the first comes a little after load, then occasionally, never while
 // the chat is open or the tab is hidden.
 const FIRST_QUIP_MS = 7_000;
@@ -325,6 +328,48 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
     writeHidden(true);
   };
 
+  // Where the page ends on drawn ground, the birds stand on it: its footer says
+  // how far down that ground is (data-perch), and as it scrolls up past their
+  // feet it lifts them, so they never cover what is written under it.
+  const standRef = useRef<HTMLDivElement | null>(null);
+  const landedRef = useRef("");
+  useEffect(() => {
+    if (hidden !== false) return;
+    let raf = 0;
+    const stand = () => {
+      raf = 0;
+      const el = standRef.current;
+      if (!el) return;
+      const ground = document.querySelector<HTMLElement>("[data-perch]");
+      let lift = 0;
+      if (ground) {
+        const feet = window.innerHeight - parseFloat(getComputedStyle(el).bottom) - size * FEET_FRACTION;
+        lift = Math.max(0, feet - ground.getBoundingClientRect().top - Number(ground.dataset.perch));
+      }
+      if (lift > 0 && landedRef.current !== pathname) {
+        landedRef.current = pathname;
+        BIRDS.forEach((b, i) => window.setTimeout(() => apiRef.current[b.id]?.fireAntic("hop"), i * 160));
+      }
+      // Never so high that an open chat slides under the page's header.
+      lift = Math.min(lift, Math.max(0, window.innerHeight - el.offsetHeight - HEADER_PX - 24));
+      el.style.transform = lift ? `translateY(${-lift.toFixed(1)}px)` : "";
+    };
+    const queue = () => { raf ||= requestAnimationFrame(stand); };
+    stand();
+    // The page can also grow or shrink under them (a section opening).
+    const sized = new ResizeObserver(queue);
+    sized.observe(document.body);
+    if (standRef.current) sized.observe(standRef.current);
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      cancelAnimationFrame(raf);
+      sized.disconnect();
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+    };
+  }, [hidden, size, pathname]);
+
   if (hidden === null) return null;
   if (hidden) {
     return (
@@ -343,7 +388,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
   }
 
   return (
-    <div data-birds className="pointer-events-none fixed bottom-2 right-2 z-40 flex flex-col items-end sm:bottom-4 sm:right-4">
+    <div ref={standRef} data-birds className="pointer-events-none fixed bottom-2 right-2 z-40 flex flex-col items-end sm:bottom-4 sm:right-4">
       {open && (
         <div
           role="dialog"
