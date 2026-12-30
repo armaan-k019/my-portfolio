@@ -6,6 +6,10 @@
 //
 // Units are metres. X runs right, Y up, and the hall runs along -Z, away from
 // the camera. Pure and seeded: same input, same world. Runs in world.worker.ts.
+//
+// `generate` builds what is seen from the door: fine near it, sparse far away.
+// `fill` adds the finer splats a walk down the hall needs, one slab at a time,
+// and the light of the evening: the low sun, and the lanterns.
 
 export interface World {
   count: number;
@@ -13,6 +17,24 @@ export interface World {
   normal: Int8Array;      // xyz, then the kind (see KIND)
   color: Uint8Array;      // sRGB, then opacity
   radius: Float32Array;   // metres
+  weight: Float32Array;   // share of full density this splat was sampled at
+  light: Uint8Array;      // what lit it: sun, open sky, then low sun, lanterns (see fill)
+  key: Float32Array;      // depth it is sorted by
+}
+
+// A slab of the world ready to walk through. Splats from `generate` come
+// through unchanged; the added ones appear as the camera nears them.
+export interface Slab {
+  count: number;
+  position: Float32Array;
+  normal: Int8Array;
+  color: Uint8Array;
+  light: Uint8Array;
+  size: Float32Array;     // smallest radius, radius per metre away, how near before it shows
+  // Which splats to draw, far to near: a list for each distance in LEVELS, then
+  // the same again for the reflection, which has no use for the floor or grass.
+  index: Uint32Array;
+  levels: Uint32Array;    // where each list starts, then the end
 }
 
 export const KIND = { stone: 0, leaf: 1, light: 2, water: 3 } as const;
@@ -33,8 +55,43 @@ const AISLE = 5;                // the left aisle's width
 const OUTER = -HALF - AISLE;
 const LAKE_Y = -1.5;
 
+// The walk. Past its far end the hall gives onto a causeway over the lake, and
+// the causeway onto the same hall again, LOOP metres on.
+const GAP = 30;
+export const LOOP = BAYS * BAY + GAP;
+export const MID = END - GAP / 2; // halfway over: this hall's land stops, the next one's starts
+const WAY = 3.2;                  // half the causeway's width
+// Slab edges, near to far. In the hall they fall mid bay, so columns stay whole.
+export const EDGES = [
+  START + GAP / 2, START + 6, START - BAY / 2,
+  ...Array.from({ length: BAYS - 1 }, (_, i) => START - BAY * (i + 1.5)),
+  END - 6, MID,
+];
+// Splats thin with distance from a point REF metres ahead of the camera, once
+// further than NEAR. LEVELS are how far off in depth that point can be from a
+// slab, each with a shorter list of what still shows.
+export const DOOR = 4.6; // where the camera stands at first
+export const NEAR = 7, REF = 3.1, FADE = 1.15;
+export const LEVELS = [0, 4, 8, 12, 17, 24, 34, 50];
+export const away = (x: number, y: number, z: number, ref: number) => Math.hypot(x * 0.8, y - 2.2, z - ref);
+const FULL = 0.55; // added splats stop at this share of the density at the door
+
+// A few trees stand where the causeway runs. Their splats get a kind of their
+// own, so they can go before the walk gets there.
+export const IN_WAY = 5;
+const inWay = (t: Tree) => t.z < END && Math.abs(t.x) - t.r < WAY + 2;
+const within = (t: Tree, x: number, y: number, z: number) => Math.hypot(x - t.x, z - t.z) < t.r * 1.35 && y > t.y - 0.2 && y < t.y + t.h * 1.2;
+
+// Lanterns hang in the arches of the hall's farther half, unlit by day.
+export const LAMP = 4; // their kind, beside KIND
+export const LAMP_Y = 3.5;
+const LAMPS: V[] = [];
+for (let b = 3; b < BAYS; b++) for (const side of [-1, 1]) LAMPS.push([side * HALF, LAMP_Y, START - BAY * (b + 0.5)]);
+
 // Towards the sun: over the viewer's right shoulder, so the faces we see are lit.
 const SUN = norm([0.8, 0.56, 0.4]);
+// The evening sun, low over the lake, reaching in under the right arcade.
+const LOW = norm([0.86, 0.24, -0.45]);
 
 type V = [number, number, number];
 function norm(v: V): V {
@@ -87,7 +144,7 @@ const archY = (v: number, r = ARCH) => (Math.abs(v) < r ? SPRING + Math.sqrt(r *
 
 // Ground outside the hall, from the distance to its footprint.
 function ground(x: number, z: number) {
-  const dx = Math.max(x - HALF - 0.8, OUTER - 0.8 - x, 0), dz = Math.max(END - z, 0);
+  const dx = Math.max(x - HALF - 0.8, OUTER - 0.8 - x, 0), dz = Math.max(END - z, z - START, 0);
   const s = Math.hypot(dx, dz);
   const roll = (fbm(x * 0.12, 1, z * 0.12) - 0.5) * 1.1 * smooth(0, 6, s);
   const bank = -0.12 - 2.4 * smooth(3.5, 17, s);
@@ -117,6 +174,64 @@ function plantTrees(rnd: () => number): Tree[] {
 // `reach` is how far to the sides the view goes, as a slope. A phone sees a
 // narrow slice, so it can have the same detail from far fewer splats.
 export function generate(quality: number, reach = 1.5, seed = 19): World {
+  return build(quality, reach, seed);
+}
+
+// One slab: `base` is its share of `generate`'s world, and `near` and `far` its
+// edges. With `add` false it only works out the evening light, as for the far
+// shore, which nobody walks up to.
+export interface Piece { near: number; far: number; base: World; add: boolean }
+export function fill(quality: number, reach: number, piece: Piece, seed = 19): Slab {
+  return finish(build(quality, reach, seed, piece), piece);
+}
+
+// The splats of `w` between two depths.
+export function cut(w: World, near: number, far: number): World {
+  let a = 0, b = w.count;
+  while (a < w.count && w.key[a] <= far) a++;
+  while (b > a && w.key[b - 1] > near) b--;
+  return {
+    count: b - a, position: w.position.slice(a * 3, b * 3), normal: w.normal.slice(a * 4, b * 4),
+    color: w.color.slice(a * 4, b * 4), radius: w.radius.slice(a, b), weight: w.weight.slice(a, b),
+    light: w.light.slice(a * 4, b * 4), key: w.key.slice(a, b),
+  };
+}
+
+// Only far splats are seen when far away, so each distance gets its own list.
+function finish(w: World & { birth: Float32Array }, { base, add }: Piece): Slab {
+  const size = new Float32Array(w.count * 3);
+  for (let i = 0; i < w.count; i++) {
+    const x = w.position[i * 3], y = w.position[i * 3 + 1], z = w.position[i * 3 + 2], r = w.radius[i];
+    if (w.birth[i] < 0) {
+      // From the door: exactly as it was there, then finer as the camera nears.
+      const d = Math.max(NEAR, away(x, y, z, DOOR - REF)), fixed = !add || w.normal[i * 4 + 3] === KIND.light;
+      size.set(fixed ? [r, 0, 1e6] : [r * Math.min(1, Math.sqrt(w.weight[i] / FULL)), r / d, d / Math.sqrt(hash(i, base.count, 11) + 1e-6)], i * 3);
+    } else size.set([r, w.birth[i] > 1e5 ? 0 : (r * Math.sqrt(FULL)) / NEAR, w.birth[i]], i * 3);
+  }
+  return { count: w.count, position: w.position, normal: w.normal, color: w.color, light: w.light, size, ...lists(w, size, add ? LEVELS : [0]) };
+}
+
+// Whether a splat shows in the wet floor.
+export const REFLECTS = { low: 0.04, high: 12, right: HALF + 6 };
+export function lists(w: Pick<World, "count" | "position" | "normal">, size: Float32Array, distances = [0]) {
+  const levels = [0], index: number[] = [];
+  // How far off in depth each splat still shows, given how far aside it is.
+  const reach = new Float32Array(w.count);
+  for (let i = 0; i < w.count; i++) reach[i] = (size[i * 3 + 2] * FADE) ** 2 - away(w.position[i * 3], w.position[i * 3 + 1], 0, 0) ** 2;
+  for (const mirror of [false, true]) for (const l of distances) {
+    for (let i = 0; i < w.count; i++) {
+      if (reach[i] <= l * l) continue;
+      const x = w.position[i * 3], y = w.position[i * 3 + 1];
+      // A little slack: leaves stir, and loose points are on their way.
+      if (mirror && (y < REFLECTS.low - 0.05 || (y < REFLECTS.low && w.normal[i * 4 + 1] > 120) || y > REFLECTS.high || x > REFLECTS.right + 0.2 || w.normal[i * 4 + 3] === KIND.light)) continue;
+      index.push(i);
+    }
+    levels.push(index.length);
+  }
+  return { index: new Uint32Array(index), levels: new Uint32Array(levels) };
+}
+
+function build(quality: number, reach: number, seed: number, piece?: Piece): World & { birth: Float32Array } {
   let s = seed >>> 0;
   const rnd = () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -125,6 +240,7 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   const trees = plantTrees(rnd);
+  if (piece) s = (seed * 7919 + Math.round(piece.near * 10) * 104729) >>> 0;
 
   // Is this point inside the building? (Trees are handled in `lit`.)
   const solid = (x: number, y: number, z: number): boolean => {
@@ -175,7 +291,7 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
   };
 
   const open = (p: V, n: V): number => {
-    if (p[0] > HALF + 5 || p[2] < END - 5) return 0.9; // open country
+    if (p[0] > HALF + 5 || p[2] < END - 5 || p[2] > START + 5) return 0.9; // open country
     let clear = 0;
     const rays = 5, far = 4;
     for (let i = 0; i < rays; i++) {
@@ -190,7 +306,36 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
     return clear / rays;
   };
 
+  // The low sun, and the lanterns: baked only for the walk.
+  const evening = (p: V, n: V): [number, number] => {
+    let low = Math.max(0, n[0] * LOW[0] + n[1] * LOW[1] + n[2] * LOW[2]);
+    const x = p[0] + n[0] * 0.06, y = p[1] + n[1] * 0.06, z = p[2] + n[2] * 0.06;
+    if (low > 0) {
+      const a = LOW[0] + (rnd() - 0.5) * 0.05, b = LOW[1] + (rnd() - 0.5) * 0.03, c = LOW[2] + (rnd() - 0.5) * 0.05;
+      for (let t = 0.22; t < 24; t += 0.36) {
+        if (x + a * t > HALF + 0.7 || y + b * t > 11) break;
+        if (solid(x + a * t, y + b * t, z + c * t)) { low = 0; break; }
+      }
+    }
+    let lamp = 0;
+    for (const l of LAMPS) {
+      const dz = l[2] - z;
+      if (Math.abs(dz) > 9) continue;
+      const dx = l[0] - x, dy = l[1] - y, d = Math.hypot(dx, dy, dz);
+      const ndl = (n[0] * dx + n[1] * dy + n[2] * dz) / d;
+      if (d > 10 || ndl <= 0) continue;
+      let clear = 1;
+      for (let t = 0.3; t < d - 0.3; t += 0.4) if (solid(x + (dx / d) * t, y + (dy / d) * t, z + (dz / d) * t)) { clear = 0; break; }
+      lamp += (clear * (ndl * 0.8 + 0.2) * smooth(10, 5, d)) / (0.35 + d * d * 0.16);
+    }
+    return [low, lamp];
+  };
+
   const px: number[] = [], nk: number[] = [], col: number[] = [], rad: number[] = [], key: number[] = [];
+  const wgt: number[] = [], lum: number[] = [], born: number[] = [];
+  // Set by whoever samples a splat, read by push: its share of full density,
+  // the light it was shaded with, and (when filling) how near it must be to show.
+  let weight = 1, sunned = 0, skied = 1, birth = -1;
   const spread = 1 / Math.sqrt(quality);
   const push = (p: V, n: V, c: V, a: number, r: number, kind: number, behind = 0) => {
     px.push(p[0], p[1], p[2]);
@@ -198,6 +343,10 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
     col.push(clamp(c[0]) * 255, clamp(c[1]) * 255, clamp(c[2]) * 255, clamp(a) * 255);
     rad.push(r);
     key.push(p[2] - behind);
+    wgt.push(weight);
+    born.push(birth);
+    const e = piece && (kind === KIND.stone || kind === KIND.leaf) ? evening(p, n) : [0, 0];
+    lum.push(sunned * 255, skied * 255, e[0] * 255, Math.sqrt(Math.min(1, e[1] / 3)) * 255);
   };
 
   // Light on a surface: warm sun, cool green sky, and a little bounce back up
@@ -206,6 +355,7 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
     const ndl = Math.max(0, n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]);
     const sun = ndl > 0 ? lit(p, n) * ndl : 0;
     const ao = open(p, n);
+    sunned = sun; skied = ao;
     const sky = (0.34 + 0.16 * n[1]) * (0.12 + 0.88 * ao);
     const bounce = Math.max(0, 0.35 - n[1] * 0.35) * 0.5 * Math.exp(-Math.max(0, p[1]) / 9);
     const g = (v: number) => Math.pow(clamp(v), 1 / 1.9);
@@ -218,22 +368,39 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
 
   // Splats get sparser and larger with distance, so near stone is crisp and
   // the far end costs little.
-  const NEAR = 7;
   const thin = (x: number, y: number, z: number) => {
-    const d = Math.hypot(x * 0.8, y - 2.2, z - 1.5);
+    const d = away(x, y, z, 1.5); // DOOR - REF
     return clamp((NEAR / Math.max(NEAR, d)) ** 2, 0.02, 1);
   };
-  const seen = (x: number, z: number) => z < 8 && Math.abs(x) < (8 - z) * reach + 2.5;
+  const REACH = piece ? 1.5 : reach;
+  const seen = (x: number, z: number) => z < 8 && Math.abs(x) < (8 - z) * REACH + 2.5;
+
+  // Filling: whether to add a splat here that `generate`, sampling at `had`,
+  // left out. Never denser than anyone walking by gets close enough to need.
+  const wanted = (x: number, y: number, z: number, had: number, near = NEAR, most = FULL) => {
+    if (!piece || z > piece.near || z <= piece.far) return false;
+    const rank = rnd() * most;
+    if (rank < (seen(x, z) ? had : 0)) return false;
+    const ahead = Math.max(0, (Math.abs(x) - 2.5) / reach - REF);
+    const d = Math.max(near, Math.hypot(x * 0.8, y - 2.2, ahead));
+    if (rank > (near / d) ** 2) return false;
+    birth = near / Math.sqrt(rank) / FADE;
+    // Nothing new shows from the door itself.
+    if (seen(x, z)) birth = Math.min(birth, Math.max(NEAR, away(x, y, z, DOOR - REF)) / FADE);
+    return true;
+  };
 
   // Sample a surface: `at` maps two randoms to a point, its normal and albedo.
   const DENSITY = 480 * quality;
-  const surface = (area: number, peak: number, at: () => { p: V; n: V; c: V; keep?: number; a?: number } | null, fill = true) => {
-    const n = Math.floor(area * DENSITY * peak + rnd());
+  const surface = (area: number, peak: number, at: () => { p: V; n: V; c: V; keep?: number; a?: number } | null, closed = true) => {
+    const n = Math.floor(area * DENSITY * (piece ? FULL : peak) + rnd());
     for (let i = 0; i < n; i++) {
       const q = at();
-      if (!q || !seen(q.p[0], q.p[2])) continue;
-      const w = thin(q.p[0], q.p[1], q.p[2]);
-      if (rnd() * peak > w) continue;
+      if (!q || !(piece || seen(q.p[0], q.p[2]))) continue;
+      const dense = thin(q.p[0], q.p[1], q.p[2]);
+      if (piece ? !wanted(q.p[0], q.p[1], q.p[2], dense) : rnd() * peak > dense) continue;
+      const w = piece ? FULL : dense;
+      weight = w;
       const keep = q.keep ?? 1;
       // Where the scan runs out, splats thin to specks and drift off the
       // surface they came from.
@@ -241,7 +408,7 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
       const loose = (1 - keep) ** 2;
       // One in nine is a broad soft splat set just inside the surface, which
       // closes the gaps between the fine ones. It is drawn before them.
-      if (fill && keep > 0.9 && rnd() < 0.11) {
+      if (closed && keep > 0.9 && rnd() < 0.11 && !(piece && q.p[2] - 0.45 <= piece.far)) {
         const d = 0.07, c = shade(q.c, q.p, q.n);
         push([q.p[0] - q.n[0] * d, q.p[1] - q.n[1] * d, q.p[2] - q.n[2] * d], q.n, [c[0] * 0.94, c[1] * 0.94, c[2] * 0.94], q.a ?? 0.96, (0.13 * spread) / Math.sqrt(w), KIND.stone, 0.45);
         continue;
@@ -270,6 +437,7 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
 
   for (let b = 0; b < BAYS; b++) {
     const zc = START - b * BAY - BAY / 2, z0 = zc + BAY / 2, z1 = zc - BAY / 2;
+    if (piece && (!piece.add || z1 - 1 > piece.near || z0 + 1 < piece.far)) continue;
     const near = peakAt(0, 2.2, z0, z1);
 
     // Floor: flagstones, with shallow water standing in the hollows.
@@ -357,27 +525,38 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
 
     // Ivy: hanging from the broken vault edges and climbing some columns.
     const side = b % 2 ? 1 : -1;
-    const ivy = Math.floor(12000 * quality * near);
+    const ivy = Math.floor(12000 * quality * (piece ? FULL : near));
     for (let i = 0; i < ivy; i++) {
       const y = rnd() ** 0.8 * (SPRING + 2), a = rnd() * Math.PI * 2;
       if (fbm(a * 1.1, y * 0.5, b * 7) < 0.46 + y * 0.018) continue;
       const r = y > SPRING - 0.5 ? COL_R + 0.3 : COL_R + 0.06 + rnd() * 0.1;
       const n = norm([Math.cos(a) + rnd() - 0.5, 0.5 + rnd() * 0.6, Math.sin(a) + rnd() - 0.5]);
       const p: V = [side * HALF + Math.cos(a) * r, y, z0 + Math.sin(a) * r];
-      if (!seen(p[0], p[2])) continue;
+      if (piece ? !wanted(p[0], p[1], p[2], near) : !seen(p[0], p[2])) continue;
+      weight = piece ? FULL : near;
       const g = 0.45 + rnd() * 0.75;
-      push(p, n, shade([0.15 * g, 0.25 * g, 0.09 * g], p, n), 0.95, (0.026 + rnd() * 0.022) * spread / Math.sqrt(near), KIND.leaf);
+      push(p, n, shade([0.15 * g, 0.25 * g, 0.09 * g], p, n), 0.95, (0.026 + rnd() * 0.022) * spread / Math.sqrt(weight), KIND.leaf);
     }
   }
 
   // Ground, lake and hills: even in angle and in the logarithm of distance,
   // which is even on screen.
-  const land = Math.floor(74000 * quality);
+  const SIDE = 45; // how far out the walk's land is filled in
+  const land = piece ? (piece.add ? Math.floor(2 * SIDE * (piece.near - piece.far) * 193 * quality * FULL) : 0) : Math.floor(74000 * quality);
   for (let i = 0; i < land; i++) {
-    const d = 5 * Math.pow(46, rnd()), a = (rnd() * 2 - 1) * 1.02;
-    const x = Math.sin(a) * d, z = 5 - Math.cos(a) * d;
-    if (z > END - 0.6 && x < HALF + 0.35 && x > OUTER - 0.5) continue;
-    if (z > END && x < 0 && rnd() < 0.6) continue;
+    let d = 5 * Math.pow(46, rnd()), a = (rnd() * 2 - 1) * 1.02;
+    let x = Math.sin(a) * d, z = 5 - Math.cos(a) * d;
+    if (piece) {
+      x = (rnd() * 2 - 1) * SIDE; z = mix(piece.far, piece.near, rnd());
+      d = Math.hypot(x, 5 - z); a = 0;
+    }
+    if (z > END - 0.6 && z < START + 0.6 && x < HALF + 0.35 && x > OUTER - 0.5) continue;
+    if (z > END && z < START && x < 0 && rnd() < 0.6) continue;
+    const base = Math.min(1, (NEAR / d) ** 2);
+    if (piece && ((Math.abs(x) < WAY + 0.1 && (z < END || z > START)) || !wanted(x, 0, z, base))) continue;
+    weight = piece ? FULL : base;
+    if (piece) d = NEAR / Math.sqrt(FULL);
+    sunned = 0; skied = 1;
     const y = ground(x, z), r = 0.0105 * d * spread * (0.8 + rnd() * 0.6);
     if (y < LAKE_Y) {
       // Still water: bright under the sky, with long soft streaks.
@@ -408,8 +587,9 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
   }
 
   // Trees: a trunk, and leaves gathered into clumps on the crown's surface.
-  for (const t of trees) {
+  for (const t of piece ? [] : trees) {
     const d = Math.hypot(t.x, t.z - 3), w = clamp((13 / Math.max(d, 13)) ** 2, 0.03, 1);
+    weight = w;
     const cy = t.y + t.h * (t.tall ? 0.52 : 0.68), ry = t.h * (t.tall ? 0.48 : 0.34);
     const leaves = Math.floor(8000 * w * quality * (t.r / 2 + 0.5));
     const clumps = Array.from({ length: t.tall ? 26 : 20 }, () => {
@@ -435,14 +615,137 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
     }
   }
 
+  // What only the walk sees: the crowns up close, the causeway, the hall's
+  // front as you come to it from the water.
+  function extras(piece: Piece) {
+    // More leaves around those already there, so each crown keeps its shape.
+    const b = piece.base;
+    for (const t of trees) {
+      if (t.z - t.r > piece.near || t.z + t.r < piece.far || inWay(t)) continue;
+      const cy = t.y + t.h * (t.tall ? 0.52 : 0.68), ry = t.h * (t.tall ? 0.48 : 0.34);
+      const own: number[] = [];
+      for (let i = 0; i < b.count; i++) {
+        if (b.normal[i * 4 + 3] !== KIND.leaf) continue;
+        const dx = (b.position[i * 3] - t.x) / t.r, dy = (b.position[i * 3 + 1] - cy) / ry, dz = (b.position[i * 3 + 2] - t.z) / t.r;
+        if (dx * dx + dy * dy + dz * dz < 1.6) own.push(i);
+      }
+      for (let i = 0; i < 1500 * quality; i++) {
+        const a = rnd() * Math.PI * 2, y = rnd() * t.h * 0.6, r = 0.17 * (1 - y / t.h);
+        const n: V = [Math.cos(a), 0, Math.sin(a)], p: V = [t.x + n[0] * r, t.y + y, t.z + n[2] * r];
+        if (!wanted(p[0], p[1], p[2], 0, 13, 1)) continue;
+        weight = 1;
+        push(p, n, shade([0.3, 0.27, 0.2], p, n), 0.95, 0.05 * spread, KIND.stone);
+      }
+      if (own.length < 20) continue;
+      const had = b.weight[own[0]], most = 0.5;
+      const total = Math.floor(8000 * quality * (t.r / 2 + 0.5) * most * (own.length / Math.max(own.length, 8000 * quality * (t.r / 2 + 0.5) * had)));
+      for (let k = 0; k < total; k++) {
+        const i = own[Math.floor(rnd() * own.length)], j = 0.22;
+        const p: V = [b.position[i * 3] + (rnd() - 0.5) * j, b.position[i * 3 + 1] + (rnd() - 0.5) * j, b.position[i * 3 + 2] + (rnd() - 0.5) * j];
+        if (!wanted(p[0], p[1], p[2], had, 13, most)) continue;
+        weight = most;
+        const n = norm([b.normal[i * 4] / 127 + (rnd() - 0.5) * 0.5, b.normal[i * 4 + 1] / 127 + (rnd() - 0.5) * 0.5, b.normal[i * 4 + 2] / 127 + (rnd() - 0.5) * 0.5]);
+        const g = 0.55 + rnd() * 0.7;
+        push(p, n, shade([0.16 * g, 0.255 * g, 0.09 * g], p, n), 0.95, (0.045 + rnd() * 0.035) * spread / Math.sqrt(most), KIND.leaf);
+      }
+    }
+
+    // The causeway: the hall's own flagstones carried out over the water.
+    const a = Math.max(piece.far, MID), top = Math.min(piece.near, START + GAP / 2);
+    for (const [z0, z1] of [[Math.min(top, END), a], [top, Math.max(a, START)]]) {
+      if (z0 <= z1) continue;
+      surface(2 * WAY * (z0 - z1), 1, () => {
+        const x = (rnd() * 2 - 1) * WAY, z = mix(z1, z0, rnd());
+        const wet = smooth(0.46, 0.55, fbm(x * 0.32 + 4, 2, z * 0.22)), k = mix(0.95, 0.42, wet), c = stone(x, z + 200, 7, 1, 1);
+        return { p: [x, 0, z], n: [0, 1, 0], c: [c[0] * k, c[1] * k, c[2] * k], a: mix(0.96, 0.055, wet) };
+      });
+      for (const side of [-1, 1]) {
+        // Its flank down to the water, and a low kerb along the edge.
+        surface(1.7 * (z0 - z1), 1, () => {
+          const y = 0.2 - rnd() * 1.7, z = mix(z1, z0, rnd()), inner = y > 0 && rnd() < 0.5;
+          return { p: [side * (WAY + (inner ? -0.02 : 0.34)), y, z], n: [inner ? -side : side, 0, 0], c: stone(z + 200, y + 4, 95, 0.4, 1.3) };
+        });
+        surface(0.36 * (z0 - z1), 1, () => {
+          const x = side * (WAY + rnd() * 0.36), z = mix(z1, z0, rnd());
+          return { p: [x, 0.2, z], n: [0, 1, 0], c: stone(z + 200, 3.6, 96, 9, 1.3) };
+        });
+      }
+    }
+
+    // The front: a ring of wedge stones round the nave and the aisle, broken
+    // off raggedly above.
+    if (piece.near > START && piece.far < START) {
+      surface(2 * (HALF + 0.4) * 3, 1, () => {
+        const x = (rnd() * 2 - 1) * (HALF + 0.4), ax = Math.abs(x);
+        const foot = ax < HALF ? VAULT_Y + RISE * Math.sqrt(1 - (x / HALF) ** 2) : SPRING;
+        const y = foot + rnd() * 3, top = 0.75 + 0.9 * fbm(x * 0.7, 8, 2) + (ax > HALF - 0.4 ? 1.2 : 0);
+        if (y > foot + top) return null;
+        const ring = y < foot + 0.55 && ax < HALF;
+        return { p: [x, y, START + (ring ? 0.3 : 0.2)], n: [0, 0, 1], c: ring ? stone(Math.atan2(y - VAULT_Y, x) * 5, 3.6, 41, 9, 0.6) : stone(x, y, 42), keep: smooth(top, top - 0.4, y - foot) };
+      });
+      surface((AISLE + 0.4) * 6.6, 1, () => {
+        const x = OUTER - WALL + rnd() * (AISLE + 0.4), y = rnd() * 6.9, u = (x + HALF + AISLE / 2) / (AISLE / 2 - 0.2);
+        if (y < (Math.abs(u) < 1 ? 4.4 + 1.9 * Math.sqrt(1 - u * u) : x < OUTER + WALL ? 0 : SPRING)) return null;
+        return { p: [x, y, START + 0.2], n: [0, 0, 1], c: stone(x, y, 43), keep: smooth(6.9, 6.3, y + fbm(x, 4, 1) * 0.6) };
+      });
+    }
+
+  }
+
+  // Lanterns: glass, a cap and a base, a chain, and the glow in the air.
+  function lanterns(piece: Piece) {
+    for (const [x, y, z] of LAMPS) {
+      if (z > piece.near || z <= piece.far) continue;
+      birth = 1e6; weight = 1; sunned = 0; skied = 1;
+      const face: V = [0, 0, 1];
+      push([x, y, z], face, [1, 0.6, 0.24], 0.30, 1.5, LAMP);
+      push([x, y, z], face, [1, 0.74, 0.4], 0.45, 0.5, LAMP);
+      const iron: V = [0.13, 0.1, 0.07];
+      for (let i = 0; i < 90; i++) {
+        const a = rnd() * Math.PI * 2, h = (rnd() - 0.5) * 0.34, core = 1 - Math.abs(h) * 1.6;
+        push([x + Math.cos(a) * 0.1, y + h, z + Math.sin(a) * 0.1], face, [1, 0.72 + 0.22 * core, 0.36 + 0.38 * core], 0.9, 0.075, LAMP);
+      }
+      // Six sides, held at top and bottom, under a pointed cap.
+      for (let i = 0; i < 6; i++) for (let h = -0.2; h <= 0.2; h += 0.02) {
+        const a = (i / 6) * Math.PI * 2 + 0.3;
+        push([x + Math.cos(a) * 0.17, y + h, z + Math.sin(a) * 0.17], face, iron, 0.95, 0.013, LAMP);
+      }
+      for (let i = 0; i < 260; i++) {
+        const a = rnd() * Math.PI * 2, h = rnd(), top = rnd() < 0.75;
+        const r = top ? 0.21 * (1 - h) : 0.18, yy = top ? 0.2 + h * 0.17 : -0.2 - h * 0.04;
+        push([x + Math.cos(a) * r, y + yy, z + Math.sin(a) * r], face, iron, 0.95, 0.022, LAMP);
+      }
+      for (let yy = y + 0.36; yy < SPRING + ARCH; yy += 0.045) push([x, yy, z], face, [0.13, 0.11, 0.08], 0.9, 0.014, LAMP);
+    }
+  }
+
   // Sunlight hanging in the air: kept only where a ray from it reaches the
   // sun, so the shafts are cut by the same arches as the floor.
-  const motes = Math.floor(9000 * Math.sqrt(quality));
+  const motes = piece ? 0 : Math.floor(9000 * Math.sqrt(quality));
   for (let i = 0; i < motes; i++) {
     const p: V = [(rnd() * 2 - 1) * HALF, rnd() * 9, 2 - rnd() * 46];
     if (solid(p[0], p[1], p[2]) || !lit(p, [0, 0, 0])) continue;
     const speck = rnd() < 0.12;
+    weight = 1; sunned = 0; skied = 1;
     push(p, [0, 0, 1], [1, 0.96, 0.84], speck ? 0.8 : 0.07, speck ? 0.012 + rnd() * 0.012 : 0.45 + rnd() * 0.4, KIND.light);
+  }
+
+  if (piece) {
+    if (piece.add) extras(piece);
+    lanterns(piece);
+    // The splats seen from the door, with the evening's light worked out too.
+    const b = piece.base, cleared = trees.filter(inWay);
+    birth = -1;
+    for (let i = 0; i < b.count; i++) {
+      const kind = b.normal[i * 4 + 3];
+      px.push(b.position[i * 3], b.position[i * 3 + 1], b.position[i * 3 + 2]);
+      for (let k = 0; k < 4; k++) { nk.push(b.normal[i * 4 + k]); col.push(b.color[i * 4 + k]); }
+      rad.push(b.radius[i]); key.push(b.key[i]); wgt.push(b.weight[i]); born.push(-1);
+      const n: V = [b.normal[i * 4] / 127, b.normal[i * 4 + 1] / 127, b.normal[i * 4 + 2] / 127];
+      const e = kind === KIND.stone || kind === KIND.leaf ? evening([px[px.length - 3], px[px.length - 2], px[px.length - 1]], n) : [0, 0];
+      if (cleared.some((t) => within(t, px[px.length - 3], px[px.length - 2], px[px.length - 1])) && (kind === KIND.leaf || px[px.length - 2] > ground(px[px.length - 3], px[px.length - 1]) + 0.4)) nk[nk.length - 1] = IN_WAY;
+      lum.push(b.light[i * 4], b.light[i * 4 + 1], e[0] * 255, Math.sqrt(Math.min(1, e[1] / 3)) * 255);
+    }
   }
 
   // Far to near. The camera always looks down -Z, so this one order is right
@@ -451,16 +754,16 @@ export function generate(quality: number, reach = 1.5, seed = 19): World {
   const order = new Uint32Array(count);
   for (let i = 0; i < count; i++) order[i] = i;
   order.sort((a, b) => key[a] - key[b]);
-  const w: World = {
-    count,
+  const w = {
+    count, weight: new Float32Array(count), light: new Uint8Array(count * 4), key: new Float32Array(count), birth: new Float32Array(count),
     position: new Float32Array(count * 3), normal: new Int8Array(count * 4),
     color: new Uint8Array(count * 4), radius: new Float32Array(count),
   };
   for (let i = 0; i < count; i++) {
     const j = order[i];
     for (let k = 0; k < 3; k++) w.position[i * 3 + k] = px[j * 3 + k];
-    for (let k = 0; k < 4; k++) { w.normal[i * 4 + k] = nk[j * 4 + k]; w.color[i * 4 + k] = col[j * 4 + k]; }
-    w.radius[i] = rad[j];
+    for (let k = 0; k < 4; k++) { w.normal[i * 4 + k] = nk[j * 4 + k]; w.color[i * 4 + k] = col[j * 4 + k]; w.light[i * 4 + k] = lum[j * 4 + k]; }
+    w.radius[i] = rad[j]; w.weight[i] = wgt[j]; w.key[i] = key[j]; w.birth[i] = born[j];
   }
   return w;
 }
