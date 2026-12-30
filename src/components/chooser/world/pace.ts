@@ -13,17 +13,19 @@ export function pacer(quality: number) {
   const now: Detail = { quality, keep: 1 };
   let was: Detail = { ...now };
   // `slow` starts at 1 so a slow start is dealt with at once. Later it takes two
-  // stretches in a row, so a passing hitch costs no detail.
-  let frames = 0, spent = 0, before = 0, slow = 1, leave = 0;
+  // stretches in a row, each with over a quarter of its frames late, so a hitch
+  // of up to 45 frames costs no detail wherever it falls.
+  let frames = 0, spent = 0, late = 0, before = 0, slow = 1, leave = 0;
   return {
     now,
     // Takes how long a frame took and the pixels per CSS pixel it was drawn at.
     // True when `now` has changed.
     frame(ms: number, ratio: number): boolean {
       spent += ms;
+      if (ms > LATE) late++;
       if (++frames < FRAMES) return false;
-      const mean = spent / frames;
-      frames = spent = 0;
+      const mean = spent / frames, strained = mean > LATE && late > FRAMES / 4;
+      frames = spent = late = 0;
       if (leave > 0) { leave--; return false; }
       if (before && mean > before * 0.93) {
         Object.assign(now, was);
@@ -31,7 +33,7 @@ export function pacer(quality: number) {
         leave = LEAVE;
         return true;
       }
-      if (mean < LATE) { before = slow = 0; return false; }
+      if (!strained) { before = slow = 0; return false; }
       if (!before && ++slow < 2) return false;
       was = { ...now };
       // Pixels first, if there are any to spare: not on a 1x screen.

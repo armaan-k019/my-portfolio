@@ -37,12 +37,15 @@ test("on a 1x screen it thins the splats, having no spare pixels", () => {
   expect(p.now.keep).toBeLessThan(1);
 });
 
-test("a passing hitch costs no detail", () => {
-  const p = pacer(1.5);
-  run(p, 30, smooth);
-  run(p, 1.2, () => 40);
-  run(p, 30, smooth);
-  expect(p.now).toEqual({ quality: 1.5, keep: 1 });
+test("a passing hitch costs no detail, wherever it falls", () => {
+  for (let offset = 0; offset < 90; offset++) {
+    const p = pacer(1.5);
+    const frames = (n: number, ms: number) => { for (let i = 0; i < n; i++) p.frame(ms, p.now.quality); };
+    frames(180 + offset, 16.7);
+    frames(45, 40);
+    frames(600, 16.7);
+    expect(p.now, `starting ${offset} frames in`).toEqual({ quality: 1.5, keep: 1 });
+  }
 });
 
 test("when less detail does not help, it is put back and left alone for a while", () => {
