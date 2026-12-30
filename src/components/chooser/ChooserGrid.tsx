@@ -70,6 +70,8 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
             onFocus={(e) => { if (e.target.matches(":focus-visible")) setActive(i); }}
             className={`site-tile group relative overflow-hidden w-[var(--s)] h-[var(--s)] ring-1 ring-ink/10 backdrop-blur-[2px] shadow-[0_2px_6px_rgba(22,36,26,0.12),0_30px_60px_-20px_rgba(22,36,26,0.5)] ${t.surface}`}
           >
+            {/* After dark the tiles turn to solid paper, so what is on them still reads. */}
+            <div aria-hidden className="pointer-events-none absolute inset-0 bg-[#EEF1E9] opacity-[calc(var(--night,0)*0.9)]" />
             <div className="absolute inset-0">{t.visual}</div>
             {t.dark && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 z-[15] bg-gradient-to-t from-[#121A16] to-transparent" />}
             <div className="site-tile-text pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 md:p-5">
