@@ -38,6 +38,9 @@ export default function Ground() {
       if (!box.width) return;
       ratio = Math.min(devicePixelRatio || 1, 2);
       const count = box.width < 640 ? 6500 : Math.min(18000, Math.round(box.width * 13));
+      // The points are about to move, so what was being read no longer holds.
+      probe = -1;
+      reading.style.opacity = "0";
       w = box.width; h = box.height;
       frame = frameFor(w);
       canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
@@ -128,10 +131,16 @@ export default function Ground() {
         ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fill();
       }
     };
-    const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
+    // While the ground is arriving every frame is drawn anyway, and taking its
+    // place would leave it half finished.
+    const arriving = () => started > 0 && arrived < 1;
+    const redraw = () => {
+      if (arriving()) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(draw);
+    };
 
     const arrive = (now: number) => {
-      started ||= now;
       arrived = clamp((now - started) / ARRIVE_MS);
       draw();
       if (arrived < 1) raf = requestAnimationFrame(arrive);
@@ -139,7 +148,7 @@ export default function Ground() {
     const seen = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       seen.disconnect();
-      if (arrived < 1) { cancelAnimationFrame(raf); raf = requestAnimationFrame(arrive); }
+      if (arrived < 1) { cancelAnimationFrame(raf); started = performance.now(); raf = requestAnimationFrame(arrive); }
     }, { threshold: 0.25 });
 
     const read = (x: number, y: number) => {
@@ -169,7 +178,7 @@ export default function Ground() {
       const el = e.type === "pointerout" || e.type === "focusout" ? null : (e.target as Element).closest("[data-station]");
       if (el !== lit) { lit = el; redraw(); }
     };
-    const onStill = () => { if (still.matches) { arrived = 1; redraw(); } };
+    const onStill = () => { if (still.matches && arrived < 1) { arrived = 1; redraw(); } };
 
     layout();
     const sized = new ResizeObserver(layout);
