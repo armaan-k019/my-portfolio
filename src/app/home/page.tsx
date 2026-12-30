@@ -11,7 +11,7 @@ import { getResearchEntries } from "@/lib/mdx";
 export const metadata: Metadata = {
   title: "Armaan Kazi",
   description:
-    "CS student at Georgia Tech. Experience, projects, research, and contact.",
+    "CS and Architecture student at Georgia Tech. Experience, projects, research, and contact.",
 };
 
 export default function Home() {

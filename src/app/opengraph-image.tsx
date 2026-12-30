@@ -7,7 +7,7 @@ export const contentType = OG_CONTENT_TYPE;
 
 export default function Image() {
   return ogCard({
-    eyebrow: "Georgia Tech · CS",
+    eyebrow: "Georgia Tech · CS and Architecture",
     title: "Armaan Kazi",
     subtitle: "Website, architecture portfolio, research lab, and workflow.",
   });
