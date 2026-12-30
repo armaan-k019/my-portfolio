@@ -58,8 +58,8 @@ export default async function Chooser() {
   return (
     <div className="-mt-16 flex flex-col min-h-screen">
       <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-center gap-3 pt-6 md:pt-8">
-        <SignatureMark bold size="h-14 w-[118px] md:h-[68px] md:w-[142px]" className="bg-darkblue" />
-        <span className="font-display text-[17px] font-semibold text-darkblue tracking-tight">Armaan Kazi</span>
+        <SignatureMark bold size="h-14 w-[118px] md:h-[68px] md:w-[142px]" className="bg-darkblue transition-colors duration-700 in-data-night:bg-[#EFF4EF]" />
+        <span className="font-display text-[17px] font-semibold text-darkblue tracking-tight transition-colors duration-700 in-data-night:text-[#EFF4EF]">Armaan Kazi</span>
       </header>
       <ChooserGrid tiles={tiles} />
     </div>
