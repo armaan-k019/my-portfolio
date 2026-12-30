@@ -43,9 +43,9 @@ export default function ContactSection() {
   }
 
   return (
-    <section id="contact" className="max-w-5xl mx-auto px-6 py-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 pt-4" style={{ borderTop: "var(--rule)" }}>
-        <h2 className="font-display display-md font-semibold text-ink">Let&apos;s talk.</h2>
+    <section id="contact" className="max-w-5xl mx-auto px-6 pt-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <h2 className="font-display display-lg font-semibold text-ink">Let&apos;s talk.</h2>
         <a
           href="mailto:archarmaan@gmail.com"
           className="font-display text-xl text-terracotta underline underline-offset-4 decoration-1 hover:text-terracotta-dark transition-colors"
