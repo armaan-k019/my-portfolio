@@ -6,8 +6,9 @@
 // the camera sets off down the hall. The next hall is this one drawn again,
 // LOOP metres on, and on reaching its door the walk starts over unseen.
 import * as THREE from "three";
-import { BAY, BAYS, cut, DOOR, EDGES, FADE, HALF, IN_WAY, KIND, LEVELS, lists, LOOP, MID, NEAR, REF, REFLECTS, SPRING, START, type Slab, type World } from "./generate";
+import { away, BAY, BAYS, cut, DOOR, EDGES, FADE, HALF, IN_WAY, KIND, LEVELS, lists, LOOP, MID, NEAR, REF, REFLECTS, SPRING, START, type Slab, type World } from "./generate";
 import { lampsLitTo, moodAt, nextHall, PACE, plainDay, shoreLeft, sunHeight, treesLeft, type Mood } from "./journey";
+import { pacer } from "./pace";
 
 // The colour of the air at a point on the screen. The sky and the fog share
 // it, so distance dissolves into exactly what is behind it.
@@ -273,7 +274,7 @@ export function mount(canvas: HTMLCanvasElement, world: World, options: { onFail
   const paint = [0, -LOOP].map((shift) => [copy(1, shift), copy(0, shift)]);
 
   const scene = new THREE.Scene();
-  type Block = { near: number; far: number; position: Float32Array; levels: Uint32Array; geos: THREE.BufferGeometry[]; points: THREE.Points[]; picks: number[] };
+  type Block = { near: number; far: number; position: Float32Array; levels: Uint32Array; geos: THREE.BufferGeometry[]; points: THREE.Points[]; picks: number[]; shows: Float32Array };
   const blocks: Block[] = [];
   const setBlock = (i: number, slab: Slab) => {
     const old = blocks[i];
@@ -303,12 +304,13 @@ export function mount(canvas: HTMLCanvasElement, world: World, options: { onFail
       return g;
     }));
     scene.add(...points);
-    const picks: number[] = [];
-    const every = slab.levels.length > 3 ? 12 : 7;
-    if (i < EDGES.length - 1) for (let k = 0; k < slab.count; k += every) {
+    // One in seven can be pointed at, those that show from farthest off first.
+    const picks: number[] = [], shown = (k: number) => slab.size[k * 3 + 2];
+    if (i < EDGES.length - 1) for (let k = 0; k < slab.count; k += 7) {
       if (slab.normal[k * 4 + 3] === KIND.stone || slab.normal[k * 4 + 3] === KIND.leaf) picks.push(k);
     }
-    blocks[i] = { near: EDGES[i], far: EDGES[i + 1] ?? -1e9, position: slab.position, levels: slab.levels, geos, points, picks };
+    picks.sort((a, b) => shown(b) - shown(a));
+    blocks[i] = { near: EDGES[i], far: EDGES[i + 1] ?? -1e9, position: slab.position, levels: slab.levels, geos, points, picks, shows: Float32Array.from(picks, shown) };
   };
   // What is there before the walk: the view from the door, as it was built.
   EDGES.forEach((near, i) => {
@@ -360,11 +362,12 @@ export function mount(canvas: HTMLCanvasElement, world: World, options: { onFail
   stars.renderOrder = 1;
   scene.add(sky, stars, ...drawn.flat());
 
-  let w = 1, h = 1, ratio = 1, quality = options.maxRatio;
+  let w = 1, h = 1, ratio = 1;
+  const pace = pacer(options.maxRatio);
   const size = () => {
     w = Math.max(1, canvas.clientWidth);
     h = Math.max(1, canvas.clientHeight);
-    ratio = Math.min(devicePixelRatio || 1, quality, Math.max(0.75, Math.sqrt(MAX_PIXELS / (w * h))));
+    ratio = Math.min(devicePixelRatio || 1, pace.now.quality, Math.max(0.75, Math.sqrt(MAX_PIXELS / (w * h))));
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -379,31 +382,9 @@ export function mount(canvas: HTMLCanvasElement, world: World, options: { onFail
 
   const want = { x: 0, y: 0 }, at = { x: 0, y: 0 };
   let start = -1, last = 0, clock = options.clock ?? 0, probeOn = 0, dolly = 0, dollyWant = 0;
-  // Smoothness: every 90 frames, if they ran late, give up some pixels, then
-  // some splats. If that did not help, the limit is elsewhere (a phone saving
-  // power, say), so put it back and stop trying.
   // A run of frames this slow means there is no real GPU: hand over to the still.
   let crawl = 0, crawled = 0;
   let probed = 0;
-  let frames = 0, spent = 0, before = 0, settled = false;
-  const drop = { quality, keep: 1 };
-  const govern = (ms: number) => {
-    spent += ms;
-    if (++frames < 90) return;
-    const mean = spent / frames;
-    frames = spent = 0;
-    const keep = uniforms.uKeep;
-    if (before && mean > before * 0.93) {
-      quality = drop.quality; keep.value = drop.keep; settled = true;
-      return size();
-    }
-    if (mean < 19.5) { settled = true; return; }
-    before = mean; drop.quality = quality; drop.keep = keep.value;
-    if (quality > 1) quality = Math.max(1, quality - 0.5);
-    else if (keep.value > 0.4) keep.value *= 0.7;
-    else settled = true;
-    size();
-  };
   const view = new THREE.Vector3(), target = new THREE.Vector3();
 
   // Metres walked this lap, and how far the walk has got under way: nothing
@@ -496,21 +477,26 @@ export function mount(canvas: HTMLCanvasElement, world: World, options: { onFail
       crawl = raw > 120 ? crawl + 1 : 0;
       crawled = raw > 120 ? crawled + raw : 0;
       if (crawl >= 4 && crawled > 1200) return options.onFail();
-      if (!settled && (missing <= 0 || !walk) && uniforms.uReveal.value >= 1 && raw < 250) govern(raw);
+      if ((missing <= 0 || !walk) && uniforms.uReveal.value >= 1 && raw < 250 && pace.frame(raw, ratio)) {
+        uniforms.uKeep.value = pace.now.keep;
+        size();
+      }
     },
     resize: size,
     look(p) { want.x = p ? p.x : 0; want.y = p ? p.y : 0; },
     pick(x, y) {
       let best: Float32Array | null = null, at = 0, depth = 1e9, bx = 0, by = 0;
-      const e = view, here = camera.position.z;
+      const e = view, here = camera.position.z, ref = uniforms.uRef.value;
       for (const b of blocks) {
         // Only what is close enough to point at, in whichever hall that is.
         const z0 = b.far > here ? -LOOP : 0;
         if (here - (b.near + z0) > 40 || (z0 && settling.value < 1)) continue;
-        const pos = b.position;
-        for (const i of b.picks) {
-          const z = ahead(pos[i * 3 + 2]), d = here - z;
-          if (d < 1.5 || d > 40 || d > depth) continue;
+        const pos = b.position, nearest = Math.max(NEAR, ref - (b.near + z0));
+        for (let k = 0; k < b.picks.length; k++) {
+          // The rest are finer still, and don't show from here.
+          if (b.shows[k] < nearest) break;
+          const i = b.picks[k], z = ahead(pos[i * 3 + 2]), d = here - z;
+          if (d < 1.5 || d > 40 || d > depth || Math.max(NEAR, away(pos[i * 3], pos[i * 3 + 1], z, ref)) > b.shows[k]) continue;
           e.set(pos[i * 3], pos[i * 3 + 1], z).project(camera);
           if (e.z > 1) continue;
           const sx = (e.x * 0.5 + 0.5) * w, sy = (0.5 - e.y * 0.5) * h;
