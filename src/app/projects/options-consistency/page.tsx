@@ -75,7 +75,7 @@ export default function OptionsConsistencyPage() {
     <div className="mx-auto w-full max-w-5xl px-6 pb-24 pt-28 sm:px-10">
       <Link
         href="/home#projects"
-        className="text-sm text-terracotta hover:text-terracotta-dark transition-colors mb-8 inline-block"
+        className="tap text-sm text-terracotta hover:text-terracotta-dark transition-colors mb-8 inline-block"
       >
         &larr; Back to projects
       </Link>

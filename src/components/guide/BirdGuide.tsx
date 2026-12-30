@@ -23,6 +23,12 @@ const BIRD_OVERLAP_FRACTION = 0.22;
 // How far the toes are from the bottom of a bird's box.
 const FEET_FRACTION = 0.13;
 const HEADER_PX = 64;
+// On a phone the birds would stand on what you are reading, so they duck below
+// the bottom edge: this much of them shows, and none while you scroll down.
+const PEEK_PX = 40;
+// Less height than this above the keyboard (a phone turned sideways) and the
+// chat takes all of it, over the header, with the birds out of the way.
+const TIGHT_PX = 320;
 // Quips: the first comes a little after load, then occasionally, never while
 // the chat is open or the tab is hidden.
 const FIRST_QUIP_MS = 7_000;
@@ -131,6 +137,10 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
   const inputRef = useRef<HTMLInputElement | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
+  const phone = size === BIRD_SIZE_MOBILE_PX;
+  // Whether a speech bubble has room: always, except on a phone away from the
+  // ground the page ends on.
+  const roomRef = useRef(true);
   const busyRef = useRef(false); // a quip or a question is in progress
   busyRef.current = quip !== null || pending || birdState !== "idle";
 
@@ -164,7 +174,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
     let first = true;
     const schedule = (delay: number) => {
       timer = window.setTimeout(() => {
-        const visible = document.visibilityState === "visible";
+        const visible = document.visibilityState === "visible" && roomRef.current;
         if (openRef.current) first = false; // already found the chat, no intro needed
         if (first && !openRef.current && visible) {
           first = false;
@@ -219,13 +229,14 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
 
   useEffect(() => {
     if (!open) return;
-    inputRef.current?.focus();
+    // On a phone this would raise the keyboard over the suggestions.
+    if (!phone) inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, phone]);
 
   const settle = useCallback((s: GuideBirdState, ms: number) => {
     setBirdState(s);
@@ -334,7 +345,8 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
   const standRef = useRef<HTMLDivElement | null>(null);
   const landedRef = useRef("");
   useEffect(() => {
-    if (hidden !== false) return;
+    if (hidden !== false || phone) return;
+    roomRef.current = true;
     let raf = 0;
     const stand = () => {
       raf = 0;
@@ -368,7 +380,72 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
       window.removeEventListener("scroll", queue);
       window.removeEventListener("resize", queue);
     };
-  }, [hidden, size, pathname]);
+  }, [hidden, size, pathname, phone]);
+
+  // The same on a phone, where they peek until the ground comes into view and
+  // are then placed on it in the page itself. Moving them by script as it
+  // scrolls would lag behind Safari's scrolling and make them swim.
+  useEffect(() => {
+    const el = standRef.current;
+    if (hidden !== false || !phone || !el) return;
+    let raf = 0, lastY = window.scrollY, away = false, lift = 0;
+    const view = window.visualViewport;
+    const put = (position: string, bottom: string, shift: number) => {
+      el.style.position = position;
+      el.style.bottom = bottom;
+      el.style.transform = shift ? `translateY(${shift.toFixed(1)}px)` : "";
+    };
+    const place = () => {
+      raf = 0;
+      const y = Math.max(0, window.scrollY);
+      if (y < 40 || y < lastY - 4) away = false;
+      else if (y > lastY + 4) away = true;
+      if (Math.abs(y - lastY) > 4) lastY = y;
+      const ground = document.querySelector<HTMLElement>("[data-perch]");
+      const top = ground ? ground.getBoundingClientRect().top + Number(ground.dataset.perch) : Infinity;
+      const landed = !open && top < window.innerHeight + 60;
+      roomRef.current = landed;
+      el.style.transition = landed || open ? "none" : "transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)";
+      if (open) {
+        // Above the keyboard when it is up, and no taller than what is left.
+        if (view) {
+          el.style.setProperty("--view-height", `${view.height}px`);
+          el.toggleAttribute("data-tight", view.height < TIGHT_PX);
+          lift = Math.max(0, el.getBoundingClientRect().bottom + lift - (view.offsetTop + view.height - 8));
+        }
+        put("", "", -lift);
+      } else if (landed) {
+        put("absolute", `${(el.parentElement!.getBoundingClientRect().bottom - top - size * FEET_FRACTION).toFixed(1)}px`, 0);
+        if (landedRef.current !== pathname && top < window.innerHeight - 40) {
+          landedRef.current = pathname;
+          BIRDS.forEach((b, i) => window.setTimeout(() => apiRef.current[b.id]?.fireAntic("hop"), i * 160));
+        }
+      } else {
+        setQuip(null);
+        // Far enough down that nothing of them, antenna included, is left.
+        put("", "", away ? size * 1.5 : size + 8 - PEEK_PX);
+      }
+    };
+    const queue = () => { raf ||= requestAnimationFrame(place); };
+    lift = 0;
+    el.removeAttribute("data-tight");
+    put("", "", 0);
+    place();
+    const sized = new ResizeObserver(queue);
+    sized.observe(document.body);
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    view?.addEventListener("resize", queue);
+    view?.addEventListener("scroll", queue);
+    return () => {
+      cancelAnimationFrame(raf);
+      sized.disconnect();
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+      view?.removeEventListener("resize", queue);
+      view?.removeEventListener("scroll", queue);
+    };
+  }, [hidden, size, pathname, phone, open]);
 
   if (hidden === null) return null;
   if (hidden) {
@@ -388,12 +465,13 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
   }
 
   return (
-    <div ref={standRef} data-birds className="pointer-events-none fixed bottom-2 right-2 z-40 flex flex-col items-end sm:bottom-4 sm:right-4">
+    <div ref={standRef} data-birds className="data-tight:z-[60] pointer-events-none fixed bottom-2 right-2 z-40 flex flex-col items-end sm:bottom-4 sm:right-4">
       {open && (
         <div
           role="dialog"
           aria-label={`Ask ${BIRD_NAMES.thought} and ${BIRD_NAMES.memory}`}
-          className="pointer-events-auto mb-2 flex max-h-[min(520px,70vh)] w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl border border-[#16241A]/10 bg-[#FBFCFA] text-[#16241A] shadow-[0_30px_60px_-24px_rgba(26,42,26,0.35)]"
+          // By script rather than by width: a phone turned sideways is still one.
+          className={`${phone ? "max-h-[min(520px,calc(var(--view-height,100dvh)-10rem))] in-data-tight:max-h-[calc(var(--view-height)-1.75rem)] in-data-tight:mb-0" : "max-h-[min(520px,70vh)]"} pointer-events-auto mb-2 flex w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl border border-[#16241A]/10 bg-[#FBFCFA] text-[#16241A] shadow-[0_30px_60px_-24px_rgba(26,42,26,0.35)]`}
         >
           <div className="flex items-center justify-between border-b border-[#16241A]/10 px-4 py-2.5">
             <p className="font-mono text-[11px] uppercase tracking-wider text-[#4A6B4A]">Ask {BIRD_NAMES.thought} &amp; {BIRD_NAMES.memory}</p>
@@ -486,7 +564,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
       )}
 
       {quip && !open && (
-        <div className="pointer-events-auto relative mb-1 max-w-[260px] rounded-2xl border border-[#16241A]/10 bg-[#FBFCFA]/95 px-3.5 py-2 text-[13px] leading-snug text-[#16241A] shadow-sm backdrop-blur-sm">
+        <div className="pointer-events-auto relative mb-1 max-w-[260px] max-sm:max-w-[212px] rounded-2xl border border-[#16241A]/10 bg-[#FBFCFA]/95 px-3.5 py-2 text-[13px] leading-snug text-[#16241A] shadow-sm backdrop-blur-sm">
           <button type="button" onClick={() => setRevealed(quip.text.length)} className="text-left">
             <span className={`block font-mono text-[10px] uppercase tracking-wider ${LABEL_CLASS[quip.who]}`}>
               {BIRD_NAMES[quip.who]}
@@ -507,13 +585,13 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
         </div>
       )}
 
-      <div className="relative flex items-end">
+      <div className="in-data-tight:hidden relative flex items-end">
         <button
           type="button"
           onClick={hide}
           aria-label="Hide the birds"
           title="Hide the birds"
-          className="pointer-events-auto absolute -right-0.5 -top-0.5 z-10 flex h-6 w-6 items-center justify-center rounded-full font-mono text-[9px] leading-none text-[#4A6B4A] opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+          className="pointer-events-auto absolute -right-0.5 -top-0.5 z-10 hidden sm:flex h-6 w-6 items-center justify-center rounded-full font-mono text-[9px] leading-none text-[#4A6B4A] opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100"
         >
           &times;
         </button>

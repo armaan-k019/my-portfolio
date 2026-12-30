@@ -82,11 +82,11 @@ export default function Modal({ open, onClose, children, panelClassName, titleId
             exit={{ opacity: 0, scale: 0.97, y: 12 }}
             transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
             style={{ boxShadow: "var(--shadow-float)" }}
-            className={`relative bg-paper rounded-2xl border border-black/[0.06] w-full max-h-[85vh] overflow-y-auto outline-none ${panelClassName ?? "max-w-lg"}`}
+            className={`relative bg-paper rounded-2xl border border-black/[0.06] w-full max-h-[85vh] max-sm:max-h-[85dvh] overflow-y-auto overscroll-contain outline-none ${panelClassName ?? "max-w-lg"}`}
           >
             <button
               onClick={onClose}
-              className="absolute top-4 right-4 z-10 text-brown-light/60 hover:text-brown transition-colors text-sm"
+              className="tap absolute top-4 right-4 z-10 text-brown-light/60 hover:text-brown transition-colors text-sm"
               aria-label="Close dialog"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">

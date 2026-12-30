@@ -55,7 +55,7 @@ export default function ContactSection() {
       </div>
 
       <details className="mt-4">
-        <summary className="meta cursor-pointer w-fit">
+        <summary className="tap meta cursor-pointer w-fit">
           Leave feedback
         </summary>
         <p className="text-sm text-brown-light mt-4 mb-6">

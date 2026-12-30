@@ -9,7 +9,8 @@ import type { Ask } from "./world.worker";
 // thousand splats, which the camera walks through slowly. Where the pointer
 // rests on it, the point under it is measured and its x, y, z shown.
 // Decorative. three.js and the world load after the page is up; reduced motion,
-// a missing or crawling GPU, or a failure shows a still picture of the same world.
+// a phone (whose memory the four tiles already need), a missing or crawling GPU,
+// or a failure shows a still picture of the same world.
 type State = "waiting" | "live" | "still";
 
 const STILL = "/landing/world";
@@ -35,14 +36,12 @@ export default function WorldBackdrop() {
   useEffect(() => {
     if (reduced === null) return;
     const canvas = canvasRef.current, stage = canvas?.closest<HTMLElement>("[data-stage]");
-    if (reduced || !canvas || !stage) { setState("still"); return; }
+    const small = Math.min(screen.width, screen.height) < 700;
+    if (reduced || small || !canvas || !stage) { setState("still"); return; }
     setState("waiting");
 
     const fine = matchMedia("(pointer: fine)").matches;
-    const small = Math.min(screen.width, screen.height) < 700;
-    const ask: Ask = small
-      ? { quality: 0.7, reach: 0.65 }
-      : { quality: (navigator.hardwareConcurrency ?? 8) <= 4 ? 0.5 : 0.85, reach: 1.5 };
+    const ask: Ask = { quality: (navigator.hardwareConcurrency ?? 8) <= 4 ? 0.5 : 0.85, reach: 1.5 };
     let scene: Scene | null = null, worker: Worker | null = null;
     let raf = 0, dead = false, visible = true;
     let tilesLeft = Infinity;
@@ -135,7 +134,7 @@ export default function WorldBackdrop() {
         const [world, { mount }] = await Promise.all([built, import("./render")]);
         worker.terminate();
         if (dead) return;
-        scene = mount(canvas, world, { onFail: fail, maxRatio: small ? 2 : 1.5 });
+        scene = mount(canvas, world, { onFail: fail, maxRatio: 1.5 });
         if (!scene) return fail();
         setState("live");
         seen.observe(stage);

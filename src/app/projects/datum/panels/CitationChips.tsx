@@ -79,8 +79,8 @@ export default function CitationChips({
                 data-citation-valid={isValid ? "true" : "false"}
                 data-citation-panel={panel ?? ""}
                 title={isValid ? `Highlights the ${panel} panel` : "not a data field"}
-                onMouseEnter={() => onHighlight(panel)}
-                onMouseLeave={() => onHighlight(null)}
+                onPointerEnter={(e) => { if (e.pointerType === "mouse") onHighlight(panel); }}
+                onPointerLeave={() => onHighlight(null)}
                 onFocus={() => onHighlight(panel)}
                 onBlur={() => onHighlight(null)}
                 tabIndex={0}

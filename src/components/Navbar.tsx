@@ -137,7 +137,7 @@ export default function Navbar() {
 
               {/* Mobile hamburger */}
               <button
-                className="lg:hidden flex flex-col gap-1 p-2"
+                className="lg:hidden flex flex-col gap-1 p-3.5 -mr-3.5"
                 onClick={() => setMobileOpen(!mobileOpen)}
                 aria-label="Toggle menu"
                 aria-expanded={mobileOpen}
@@ -173,7 +173,7 @@ export default function Navbar() {
             >
               <button
                 onClick={() => setMobileOpen(false)}
-                className="self-end text-brown-light text-sm"
+                className="tap self-end text-brown-light text-sm"
                 aria-label="Close menu"
               >
                 Close

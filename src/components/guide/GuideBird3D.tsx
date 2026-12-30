@@ -555,6 +555,15 @@ export function GuideBird3D({
     renderer.domElement.style.bottom = "0";
     renderer.domElement.style.pointerEvents = "none";
     mount.appendChild(renderer.domElement);
+    // Phones take drawing contexts back when memory runs short.
+    // The flat bird takes over for good, so the drawing loop ends.
+    let lost = false;
+    renderer.domElement.addEventListener("webglcontextlost", () => {
+      if (disposed) return;
+      lost = true;
+      renderer.domElement.style.display = "none";
+      setNoWebGL(true);
+    });
 
     const disposables: { dispose(): void }[] = [];
     const track = <T extends { dispose(): void }>(x: T): T => {
@@ -776,12 +785,18 @@ export function GuideBird3D({
 
     let raf = 0;
     let disposed = false;
+    // Nothing to draw while the bird is out of view, as it often is on a phone.
+    let offscreen = false;
+    const seen = new IntersectionObserver(([e]) => { offscreen = !e.isIntersecting; }, { rootMargin: "20px" });
+    seen.observe(mount);
+    disposables.push({ dispose: () => seen.disconnect() });
     let lastT = performance.now();
     let lastState: GuideBirdState = stateRef.current;
 
     const animate = () => {
-      if (disposed) return;
+      if (disposed || lost) return;
       raf = requestAnimationFrame(animate);
+      if (offscreen) return;
       const now = performance.now();
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
