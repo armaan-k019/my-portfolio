@@ -36,7 +36,7 @@ const plexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://armaankazi.com"),
   title: "Armaan Kazi | Portfolio",
-  description: "CS student at Georgia Tech. I build things and write about them.",
+  description: "CS and Architecture student at Georgia Tech. I build things and write about them.",
   // No og title or description here: link previews fall back to each page's
   // own <title> and description. The image comes from opengraph-image.tsx.
   openGraph: {
