@@ -337,8 +337,9 @@ export default function SheetViewer({ children, highlighting }: Props) {
       }`}
       // touch-action none is what lets one finger pan and two fingers pinch.
       // It is set on this element only, so a gesture that starts anywhere else
-      // on the page still scrolls the page.
-      style={{ touchAction: "none", cursor: grabbing ? "grabbing" : "grab" }}
+      // on the page still scrolls the page. At fit there is nothing to pan to,
+      // so a finger going up or down there scrolls the page as well.
+      style={{ touchAction: atFit && !fullScreen ? "pan-y" : "none", cursor: grabbing ? "grabbing" : "grab" }}
     >
       <svg
         viewBox={viewBox}
@@ -357,6 +358,9 @@ export default function SheetViewer({ children, highlighting }: Props) {
   return (
     <>
       <div className="flex flex-col">
+        <p className="border-b border-[var(--color-line)] px-3 py-2 text-sm text-[var(--color-brown)] sm:hidden">
+          This works best on a computer. On a phone, open it full screen and pinch to zoom.
+        </p>
         {controlsFor(false)}
         {/* While the layer is open the sheet lives in it, and a box of the same
             shape holds the page open so nothing behind the layer reflows. */}
@@ -420,9 +424,9 @@ function ViewerButton({
       aria-label={label}
       aria-pressed={pressed}
       disabled={disabled}
-      className={`meta rounded-full border px-3 py-1 transition-colors ${
+      className={`meta rounded-full border px-3 py-1 max-sm:py-1.5 transition-colors ${
         pressed
-          ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)]"
+          ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-paper)] max-sm:!text-[var(--color-paper)]"
           : "border-[var(--color-line)] text-[var(--color-brown)] hover:border-[var(--color-brown)]"
       }`}
     >

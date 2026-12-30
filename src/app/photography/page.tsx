@@ -74,7 +74,7 @@ function Lightbox({
       {hasPrev && (
         <button
           onClick={(e) => { e.stopPropagation(); onPrev(); }}
-          className="absolute left-4 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors z-10"
+          className="absolute left-4 max-sm:bottom-6 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors z-10"
           aria-label="Previous photo"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -87,7 +87,7 @@ function Lightbox({
       {hasNext && (
         <button
           onClick={(e) => { e.stopPropagation(); onNext(); }}
-          className="absolute right-4 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors z-10"
+          className="absolute right-4 max-sm:bottom-6 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors z-10"
           aria-label="Next photo"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -98,7 +98,7 @@ function Lightbox({
 
       {/* Photo + caption */}
       <div
-        className="flex flex-col items-center gap-3 px-16 max-w-[90vw]"
+        className="flex flex-col items-center gap-3 sm:px-16 max-w-[90vw] max-sm:max-w-[94vw]"
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => {
@@ -115,6 +115,8 @@ function Lightbox({
             width={photo.w}
             height={photo.h}
             style={{ maxHeight: "85vh", maxWidth: "90vw", width: "auto", height: "auto", objectFit: "contain" }}
+            // A phone gets a photo its own size, not the full camera file.
+            sizes="(max-width: 640px) 94vw, 3840px"
             className="shadow-2xl"
             priority
             unoptimized={photo.src.startsWith("http")}
@@ -228,7 +230,7 @@ export default function PhotographyPage() {
           {/* All pill */}
           <button
             onClick={() => handleFilterChange("All")}
-            className={`font-mono text-[11px] tracking-wide uppercase px-3 py-1.5 rounded-full border transition-all ${
+            className={`font-mono text-[11px] tracking-wide uppercase px-3 py-1.5 max-sm:py-2 rounded-full border transition-all ${
               activeFilter === "All"
                 ? "bg-[#2D5A27] text-white border-[#2D5A27]"
                 : "bg-transparent text-[#4A6B4A] border-[#D8E6D8] hover:border-[#2D5A27] hover:text-[#2D5A27]"
@@ -241,7 +243,7 @@ export default function PhotographyPage() {
             <button
               key={dest.name}
               onClick={() => handleFilterChange(dest.name)}
-              className={`font-mono text-[11px] tracking-wide uppercase px-3 py-1.5 rounded-full border transition-all ${
+              className={`font-mono text-[11px] tracking-wide uppercase px-3 py-1.5 max-sm:py-2 rounded-full border transition-all ${
                 activeFilter === dest.name
                   ? "bg-[#2D5A27] text-white border-[#2D5A27]"
                   : "bg-transparent text-[#4A6B4A] border-[#D8E6D8] hover:border-[#2D5A27] hover:text-[#2D5A27]"

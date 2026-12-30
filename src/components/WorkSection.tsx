@@ -64,7 +64,7 @@ export default function WorkSection() {
                     <button
                       onClick={() => setSelected(entry)}
                       aria-haspopup="dialog"
-                      className={`group grid w-full grid-cols-[1fr_auto] items-baseline gap-x-3 -mx-2 px-2 text-left cursor-pointer transition-colors hover:bg-terracotta/5 focus-visible:bg-terracotta/5 ${current ? "py-2.5 ring-1 ring-terracotta/45" : "py-4"}`}
+                      className={`group grid w-full max-md:w-[calc(100%+1rem)] grid-cols-[1fr_auto] items-baseline gap-x-3 -mx-2 px-2 text-left cursor-pointer transition-colors hover:bg-terracotta/5 focus-visible:bg-terracotta/5 ${current ? "py-2.5 ring-1 ring-terracotta/45" : "py-4"}`}
                     >
                       <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                         <span className="font-display text-lg font-semibold text-ink group-hover:text-terracotta group-focus-visible:text-terracotta row-title">

@@ -40,7 +40,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
     return null;
   }
   const el = renderer.domElement;
-  el.style.cssText = "display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab";
+  el.style.cssText = "display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none";
   host.insertBefore(el, overlay);
 
   const scene = new THREE.Scene(), rig = new THREE.Group();
@@ -268,6 +268,7 @@ export function mountWeb(host: HTMLElement, overlay: HTMLElement, graph: SkillGr
   const mk = (text: string, cls: string) => {
     const s = document.createElement("span");
     s.textContent = text;
+    s.style.display = "none"; // until it is placed
     s.className = `absolute left-0 top-0 whitespace-nowrap transition-opacity duration-300 ${cls}`;
     overlay.appendChild(s);
     return s;

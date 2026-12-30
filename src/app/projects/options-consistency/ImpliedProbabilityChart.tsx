@@ -89,7 +89,7 @@ export default function ImpliedProbabilityChart() {
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="mt-4 w-full touch-none select-none"
+        className="mt-4 w-full max-sm:overflow-visible touch-pan-y select-none"
         role="img"
         aria-label="Probability that the price ends above each strike, with and without the smile slope term"
         onPointerMove={onPointer}
@@ -98,13 +98,13 @@ export default function ImpliedProbabilityChart() {
         {[0, 0.25, 0.5, 0.75, 1].map((p) => (
           <g key={p}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(p)} y2={y(p)} stroke="var(--color-line)" />
-            <text x={PAD.left - 8} y={y(p) + 4} textAnchor="end" className="fill-[var(--color-brown-light)] font-mono text-[10px]">
+            <text x={PAD.left - 8} y={y(p) + 4} textAnchor="end" className="fill-[var(--color-brown-light)] font-mono text-[10px] max-sm:text-[20px]">
               {Math.round(p * 100)}%
             </text>
           </g>
         ))}
         {xTicks.map((K) => (
-          <text key={K} x={x(K)} y={H - 10} textAnchor="middle" className="fill-[var(--color-brown-light)] font-mono text-[10px]">
+          <text key={K} x={x(K)} y={H - 10} textAnchor="middle" className="fill-[var(--color-brown-light)] font-mono text-[10px] max-sm:text-[20px]">
             {fmtUsd(K / 1000)}k
           </text>
         ))}
@@ -116,8 +116,8 @@ export default function ImpliedProbabilityChart() {
         <circle cx={x(at.strike)} cy={y(at.withSkew)} r={4} fill="var(--color-terracotta)" />
       </svg>
 
-      <svg viewBox={`0 0 ${W} ${GAP_H}`} className="mt-2 w-full" role="img" aria-label="Size of the smile slope term across strikes, in percentage points">
-        <text x={PAD.left} y={12} className="fill-[var(--color-brown-light)] font-mono text-[10px]">
+      <svg viewBox={`0 0 ${W} ${GAP_H}`} className="mt-2 w-full max-sm:mt-5 max-sm:overflow-visible" role="img" aria-label="Size of the smile slope term across strikes, in percentage points">
+        <text x={PAD.left} y={12} className="max-sm:-translate-y-[10px] fill-[var(--color-brown-light)] font-mono text-[10px] max-sm:text-[20px]">
           smile slope term, percentage points
         </text>
         <line x1={PAD.left} x2={W - PAD.right} y1={yg(0)} y2={yg(0)} stroke="var(--color-line)" />
@@ -130,22 +130,22 @@ export default function ImpliedProbabilityChart() {
         />
         <circle cx={x(at.strike)} cy={yg(gaps[idx])} r={3.5} fill="var(--color-terracotta)" />
         {[gMax / 1.15, 0, -gMax / 1.15].map((g) => (
-          <text key={g} x={PAD.left - 8} y={yg(g) + 4} textAnchor="end" className="fill-[var(--color-brown-light)] font-mono text-[10px]">
+          <text key={g} x={PAD.left - 8} y={yg(g) + 4} textAnchor="end" className="fill-[var(--color-brown-light)] font-mono text-[10px] max-sm:text-[20px]">
             {g > 0 ? "+" : ""}
             {g.toFixed(1)}
           </text>
         ))}
       </svg>
 
-      <svg viewBox={`0 0 ${W} ${SMILE_H}`} className="mt-2 w-full" role="img" aria-label="Implied volatility smile across strikes">
-        <text x={PAD.left} y={12} className="fill-[var(--color-brown-light)] font-mono text-[10px]">
+      <svg viewBox={`0 0 ${W} ${SMILE_H}`} className="mt-2 w-full max-sm:mt-5 max-sm:overflow-visible" role="img" aria-label="Implied volatility smile across strikes">
+        <text x={PAD.left} y={12} className="max-sm:-translate-y-[10px] fill-[var(--color-brown-light)] font-mono text-[10px] max-sm:text-[20px]">
           implied vol sigma(K)
         </text>
         <line x1={PAD.left} x2={W - PAD.right} y1={SMILE_H - PAD.bottom} y2={SMILE_H - PAD.bottom} stroke="var(--color-line)" />
         <path d={path(points.map((p) => ({ x: x(p.strike), y: ys(p.sigma) })))} fill="none" stroke="var(--color-sage)" strokeWidth={1.75} />
         <circle cx={x(at.strike)} cy={ys(at.sigma)} r={3.5} fill="var(--color-sage)" />
         {[sMin, sMax].map((s) => (
-          <text key={s} x={PAD.left - 8} y={ys(s) + 4} textAnchor="end" className="fill-[var(--color-brown-light)] font-mono text-[10px]">
+          <text key={s} x={PAD.left - 8} y={ys(s) + 4} textAnchor="end" className="fill-[var(--color-brown-light)] font-mono text-[10px] max-sm:text-[20px]">
             {Math.round(s * 100)}%
           </text>
         ))}
@@ -188,7 +188,7 @@ export default function ImpliedProbabilityChart() {
                 key={h.label}
                 type="button"
                 onClick={() => setHorizon(i)}
-                className={`rounded border px-2 py-0.5 font-mono text-xs transition-colors ${
+                className={`rounded border px-2 py-0.5 max-sm:px-3 max-sm:py-1.5 font-mono text-xs transition-colors ${
                   i === horizon
                     ? "border-[var(--color-terracotta)] bg-[var(--color-terracotta)] text-white"
                     : "border-[var(--color-line)] text-[var(--color-brown-light)] hover:text-[var(--color-terracotta)]"

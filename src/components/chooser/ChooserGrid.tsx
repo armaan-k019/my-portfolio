@@ -54,7 +54,7 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
       <div
         data-tiles
         className="relative z-10 grid grid-cols-2 gap-3 md:gap-5 [--s:min(44vw,38vh)] md:[--s:min(34vw,36vh)]"
-        onMouseLeave={() => setActive(null)}
+        onPointerLeave={() => setActive(null)}
       >
         {tiles.map((t, i) => (
           <section
@@ -64,8 +64,10 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
             style={{ "--i": i } as CSSProperties}
             onPointerMove={lean}
             onPointerLeave={level}
-            onMouseEnter={() => setActive(i)}
-            onFocus={() => setActive(i)}
+            // Mouse only: on an iPhone, a change made as a finger lands uses up
+            // the tap, and the tile would need a second one to open.
+            onPointerEnter={(e) => { if (e.pointerType === "mouse") setActive(i); }}
+            onFocus={(e) => { if (e.target.matches(":focus-visible")) setActive(i); }}
             className={`site-tile group relative overflow-hidden w-[var(--s)] h-[var(--s)] ring-1 ring-ink/10 backdrop-blur-[2px] shadow-[0_2px_6px_rgba(22,36,26,0.12),0_30px_60px_-20px_rgba(22,36,26,0.5)] ${t.surface}`}
           >
             <div className="absolute inset-0">{t.visual}</div>

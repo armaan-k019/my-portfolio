@@ -30,7 +30,7 @@ export default function ProjectsSection({ projects }: { projects: Project[] }) {
                   href={project.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-terracotta transition-colors"
+                  className="tap hover:text-terracotta transition-colors"
                   aria-label={`Visit ${project.title}`}
                 >
                   {URL.canParse(project.link) ? new URL(project.link).host : project.link} &#8599;

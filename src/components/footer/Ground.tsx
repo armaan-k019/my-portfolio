@@ -61,6 +61,7 @@ export default function Ground() {
     const draw = () => {
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, w, h);
+      if (arrived <= 0) return;
       // The land behind, tone by tone. It arrives from the west with the line.
       const dot = w < 640 ? 1.1 : 1.25;
       for (let tone = 0; tone < TONES; tone++) {

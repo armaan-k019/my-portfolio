@@ -15,13 +15,13 @@ const links = [
 export default function Footer() {
   // The chooser is one screen of four tiles, with nothing under it.
   if (usePathname() === "/") return null;
-  const link = "text-ink underline decoration-transparent underline-offset-4 transition-colors hover:text-[#A65F1C] hover:decoration-current";
+  const link = "tap text-ink underline decoration-transparent underline-offset-4 transition-colors hover:text-[#A65F1C] hover:decoration-current";
   return (
     <footer className="relative">
       <Ground />
       <div className="relative max-w-5xl mx-auto px-6 pt-[190px] pb-7 sm:pt-[246px] flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
         <p className="meta">&copy; {new Date().getFullYear()} Armaan Kazi</p>
-        <nav aria-label="Elsewhere" className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
+        <nav aria-label="Elsewhere" className="flex flex-wrap gap-x-6 gap-y-2 max-sm:gap-y-4 text-sm font-medium">
           {links.map((l) => (
             <a
               key={l.label}

@@ -452,8 +452,13 @@ export class BookScene {
     this.camera.aspect = aspect;
     const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const needW = this.narrow ? this.W * 1.06 : this.W * 2 * 1.16;
-    // Extra height leaves room for the header and the control bar.
-    const needH = this.H * 1.32;
+    // Extra height leaves room for the header and the control bar. On a phone
+    // those are a fixed size and take more of the screen, so the book is
+    // fitted between them and moved up to the middle of what is left.
+    const phone = w < 640, above = 44, below = 142;
+    const needH = phone ? (this.H * 1.02 * h) / Math.max(160, h - above - below) : this.H * 1.32;
+    if (phone) this.camera.setViewOffset(w, h, 0, (below - above) / 2, w, h);
+    else this.camera.clearViewOffset();
     const dist = Math.max(needW / 2 / (half * aspect), needH / 2 / half);
     this.camera.position.set(this.focusX, 0, dist);
     this.camera.updateProjectionMatrix();

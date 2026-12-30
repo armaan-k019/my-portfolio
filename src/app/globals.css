@@ -78,6 +78,22 @@ body {
   }
 }
 
+/* ── Touch ───────────────────────────────────────────────────────────────── */
+@media (pointer: coarse) {
+  /* Safari zooms the page into any field set smaller than this. */
+  input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"]), select, textarea { font-size: 16px; }
+  input[type="range"] { height: 2rem; }
+  /* No wait after a tap to see whether it was the first of two. */
+  a, button, summary, [role="button"] { touch-action: manipulation; }
+  /* Small links that need more room for a finger than they show. */
+  .tap:not(.absolute) { position: relative; }
+  .tap::after { content: ""; position: absolute; inset: -9px -8px; }
+}
+@media (hover: none) {
+  /* iPhones repaint a fixed background on every frame of a scroll. */
+  body { background-attachment: scroll; }
+}
+
 /* ── Editorial type helpers ──────────────────────────────────────────────── */
 .font-display {
   font-family: var(--font-serif);
@@ -183,8 +199,8 @@ html:has(.plain-type) {
 .card-hover :is(h2, h3) {
   transition: color 0.2s ease;
 }
-.card-hover:hover :is(h2, h3) {
-  color: var(--color-terracotta);
+@media (hover: hover) {
+  .card-hover:hover :is(h2, h3) { color: var(--color-terracotta); }
 }
 
 /* Crop marks close in on a card under the pointer. */
@@ -208,9 +224,12 @@ html:has(.plain-type) {
     linear-gradient(var(--mark), var(--mark)) 100% 100% / 1px 9px;
   background-repeat: no-repeat;
 }
-:is(.card-hover:hover, :focus-visible > .card-hover, .card-hover:focus-visible)::after {
+:is(:focus-visible > .card-hover, .card-hover:focus-visible)::after {
   opacity: 1;
   transform: none;
+}
+@media (hover: hover) {
+  .card-hover:hover::after { opacity: 1; transform: none; }
 }
 
 /* A ruled row's title steps in when the row is under the pointer. */
@@ -312,7 +331,8 @@ html:has(.plain-type) {
   .site-tile { animation: tile-in 0.8s var(--ease-out-expo) calc(100ms + var(--i, 0) * 90ms) backwards; }
   .fade-in { animation: fade-in 0.2s ease-out; }
   .settle-in, details[open] > :not(summary) { animation: settle-in 0.35s var(--ease-out-expo); }
-  :is(.group:hover, .group:focus-visible) .row-title, .row-title:hover { translate: 5px 0; }
+  .group:focus-visible .row-title { translate: 5px 0; }
+  @media (hover: hover) { .group:hover .row-title, .row-title:hover { translate: 5px 0; } }
 
   /* Scroll: tied to the scrollbar, so it runs off the main thread, plays back
      as you scroll up, and rests as soon as you do. */

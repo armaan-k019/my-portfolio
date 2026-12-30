@@ -287,7 +287,7 @@ export default function SketchbookGrid({ entries }: { entries: SketchbookEntry[]
               role="tab"
               aria-selected={view === v.id}
               onClick={() => setView(v.id)}
-              className={`font-mono text-[11px] uppercase tracking-[0.14em] px-3 py-1.5 border transition-colors cursor-pointer ${
+              className={`font-mono text-[11px] uppercase tracking-[0.14em] px-3 py-1.5 max-sm:py-2.5 border transition-colors cursor-pointer ${
                 view === v.id
                   ? "border-darkblue text-darkblue bg-cream-dark"
                   : "border-transparent text-brown-light hover:text-darkblue"
@@ -298,7 +298,7 @@ export default function SketchbookGrid({ entries }: { entries: SketchbookEntry[]
           ))}
         </div>
         <p className="meta">
-          {n} pages · {spins ? "drag to spin, " : ""}click a page to open
+          {n} pages · {spins ? "drag to spin, " : ""}<span className="sm:hidden">tap</span><span className="hidden sm:inline">click</span> a page to open
         </p>
       </div>
 
@@ -313,7 +313,7 @@ export default function SketchbookGrid({ entries }: { entries: SketchbookEntry[]
           pointer.current.px = 0;
           pointer.current.py = 0;
         }}
-        className={`relative h-[520px] md:h-[640px] overflow-hidden border border-[var(--color-line)] bg-cream-dark select-none ${
+        className={`relative h-[520px] md:h-[640px] overflow-hidden border border-[var(--color-line)] bg-cream-dark select-none [-webkit-touch-callout:none] ${
           spins ? "cursor-grab active:cursor-grabbing" : ""
         }`}
         style={{ touchAction: "pan-y" }}
@@ -326,9 +326,11 @@ export default function SketchbookGrid({ entries }: { entries: SketchbookEntry[]
               cardRefs.current[i] = el;
             }}
             onClick={() => open(i)}
-            onMouseEnter={() => setHovered(i)}
-            onMouseLeave={() => setHovered((h) => (h === i ? null : h))}
-            onFocus={() => setHovered(i)}
+            // Mouse only: on an iPhone, a change made as a finger lands uses up
+            // the tap, and the page would need a second one to open.
+            onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(i); }}
+            onPointerLeave={() => setHovered((h) => (h === i ? null : h))}
+            onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setHovered(i); }}
             onBlur={() => setHovered((h) => (h === i ? null : h))}
             aria-haspopup="dialog"
             aria-label={`Open sketchbook ${pageLabel(entry) || "page"}`}
@@ -365,11 +367,11 @@ export default function SketchbookGrid({ entries }: { entries: SketchbookEntry[]
               className="w-full h-auto max-h-[75vh] object-contain"
             />
             <figcaption className="flex items-center justify-between gap-4 mt-3 font-mono text-[11px] text-brown-light">
-              <button onClick={() => step(-1)} className="px-2 py-1 hover:text-darkblue cursor-pointer" aria-label="Previous page">
+              <button onClick={() => step(-1)} className="tap px-2 py-1 hover:text-darkblue cursor-pointer" aria-label="Previous page">
                 ← prev
               </button>
               <span>{active.caption ?? `${(selected ?? 0) + 1} / ${n}`}</span>
-              <button onClick={() => step(1)} className="px-2 py-1 hover:text-darkblue cursor-pointer" aria-label="Next page">
+              <button onClick={() => step(1)} className="tap px-2 py-1 hover:text-darkblue cursor-pointer" aria-label="Next page">
                 next →
               </button>
             </figcaption>
