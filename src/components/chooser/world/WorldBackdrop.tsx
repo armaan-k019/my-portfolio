@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Probe, Scene } from "./render";
 import { cut, EDGES, type Slab, type World } from "./generate";
-import type { Mood } from "./journey";
+import Hours from "./Hours";
+import { tell } from "./page-mood";
 import type { Ask, AskSlab } from "./world.worker";
 
 // The chooser's background: a stone hall built from a few hundred
@@ -11,8 +12,8 @@ import type { Ask, AskSlab } from "./world.worker";
 // dusk and lantern light to the next morning. Where the pointer rests on it, the
 // point under it is measured and its x, y, z shown.
 // Decorative. three.js and the world load after the page is up; reduced motion,
-// a phone (whose memory the four tiles already need), a missing or crawling GPU,
-// or a failure shows a still picture of the same world.
+// a missing or crawling GPU, or a failure shows a still picture of the same world.
+// A phone, whose memory the four tiles already need, gets four stills in turn.
 type State = "waiting" | "live" | "still";
 
 const STILL = "/landing/world";
@@ -24,6 +25,7 @@ export default function WorldBackdrop() {
   const labelRef = useRef<HTMLSpanElement>(null);
   const [state, setState] = useState<State>("waiting");
   const [reduced, setReduced] = useState<boolean | null>(null);
+  const [phone, setPhone] = useState(false);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
 
@@ -34,6 +36,15 @@ export default function WorldBackdrop() {
     q.addEventListener("change", read);
     return () => q.removeEventListener("change", read);
   }, []);
+
+  // A phone held upright. Sideways it keeps the wide still.
+  useEffect(() => {
+    const q = matchMedia("(max-aspect-ratio: 4/5)");
+    const read = () => setPhone(reduced === false && q.matches && Math.min(screen.width, screen.height) < 700);
+    read();
+    q.addEventListener("change", read);
+    return () => q.removeEventListener("change", read);
+  }, [reduced]);
 
   useEffect(() => {
     if (reduced === null) return;
@@ -50,21 +61,7 @@ export default function WorldBackdrop() {
     let tilesLeft = Infinity;
     let pointer: { x: number; y: number } | null = null, shown: Probe | null = null, tick = 0;
 
-    // Tells the page over the world how dark it is behind it: --night runs 0 to
-    // 1, --veil is the haze behind the signature, and data-night is there while
-    // light ink reads better than dark, which ends sooner than it begins.
     const page = stage.parentElement ?? stage;
-    const tell = (m: Pick<Mood, "night" | "reverse" | "veil"> | null) => {
-      if (!m) {
-        page.style.removeProperty("--night");
-        page.style.removeProperty("--veil");
-        page.removeAttribute("data-night");
-        return;
-      }
-      page.style.setProperty("--night", m.night.toFixed(2));
-      page.style.setProperty("--veil", m.veil.map((v) => Math.round(v * 255)).join(" "));
-      page.toggleAttribute("data-night", m.reverse > (page.hasAttribute("data-night") ? 0.75 : 0.85));
-    };
 
     // The finer world the walk needs, made in the background a slab at a time,
     // nearest first.
@@ -99,7 +96,7 @@ export default function WorldBackdrop() {
       workers.forEach((w) => w.terminate());
       scene?.dispose();
       scene = null;
-      tell(null);
+      tell(page, null);
       setState("still");
     };
 
@@ -183,7 +180,7 @@ export default function WorldBackdrop() {
         const [world, { mount }] = await Promise.all([built, import("./render")]);
         worker.terminate();
         if (dead) return;
-        scene = mount(canvas, world, { onFail: fail, maxRatio: 1.5, onMood: tell });
+        scene = mount(canvas, world, { onFail: fail, maxRatio: 1.5, onMood: (m) => tell(page, m) });
         if (!scene) return fail();
         setState("live");
         seen.observe(stage);
@@ -204,7 +201,7 @@ export default function WorldBackdrop() {
       seen.disconnect();
       sized.disconnect();
       workers.forEach((w) => w.terminate());
-      tell(null);
+      tell(page, null);
       stage.removeEventListener("pointermove", onMove);
       stage.removeEventListener("pointerleave", onLeave);
       removeEventListener("scroll", onScroll);
@@ -222,7 +219,7 @@ export default function WorldBackdrop() {
   return (
     <>
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        {state === "still" && still}
+        {state === "still" && (phone ? <Hours paused={paused} /> : still)}
         <noscript>{still}</noscript>
         {reduced === false && state !== "still" && (
           <canvas ref={canvasRef} data-world={state} className={`absolute inset-0 h-full w-full transition-opacity duration-1000 ${state === "live" ? "opacity-100" : "opacity-0"}`} />
@@ -243,7 +240,7 @@ export default function WorldBackdrop() {
           </>
         )}
       </div>
-      {state === "live" && (
+      {(state === "live" || phone) && (
         <button
           type="button"
           onClick={() => { pausedRef.current = !paused; setPaused(!paused); }}
