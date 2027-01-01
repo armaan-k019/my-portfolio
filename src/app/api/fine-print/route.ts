@@ -1,4 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { MAX_UPLOAD_CHARS, overLimit, readObject } from "@/lib/ai-limits";
+
+const MODEL = "claude-sonnet-4-6";
+const MAX_CONTEXT_CHARS = 2000;
+// Roughly 25 to 50 pages of a PDF, which is read as both text and pictures.
+const MAX_INPUT_TOKENS = 80_000;
 
 const SYSTEM_PROMPT = `You are a sharp legal and logical analyst specializing in finding loopholes, ambiguities, and exploitable gaps in documents of all kinds, from legal contracts to board game rules.
 
@@ -29,7 +35,13 @@ CRITICAL: Your entire response must be a single valid JSON object. Do not includ
 export async function POST(request: Request) {
   try {
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-    const { base64, content, context } = await request.json();
+    const body = await readObject(request, MAX_UPLOAD_CHARS);
+    if (body instanceof Response) return body;
+    const { base64, content } = body;
+    const context = typeof body.context === "string" ? body.context.trim() : "";
+    if (context.length > MAX_CONTEXT_CHARS) {
+      return Response.json({ error: `Please keep the context under ${MAX_CONTEXT_CHARS} characters.` }, { status: 400 });
+    }
 
     // Build content blocks
     type ContentBlock =
@@ -38,7 +50,7 @@ export async function POST(request: Request) {
 
     const blocks: ContentBlock[] = [];
 
-    if (base64) {
+    if (typeof base64 === "string" && base64) {
       blocks.push({
         type: "document",
         source: { type: "base64", media_type: "application/pdf", data: base64 },
@@ -54,15 +66,25 @@ export async function POST(request: Request) {
 
     blocks.push({
       type: "text",
-      text: context?.trim() ? `Context about my situation: ${context.trim()}` : "Find all loopholes in this document.",
+      text: context ? `Context about my situation: ${context}` : "Find all loopholes in this document.",
     });
 
-    const message = await client.messages.create({
-      model: "claude-sonnet-4-6",
-      max_tokens: 4096,
+    const refusal = await overLimit("fine-print", request);
+    if (refusal) return refusal;
+
+    // A file's size says little about how much there is to read, so it is counted
+    // first. Counting is free.
+    const prompt = {
+      model: MODEL,
       system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: blocks as Anthropic.MessageParam["content"] }],
-    });
+      messages: [{ role: "user" as const, content: blocks as Anthropic.MessageParam["content"] }],
+    };
+    const { input_tokens } = await client.messages.countTokens(prompt);
+    if (input_tokens > MAX_INPUT_TOKENS) {
+      return Response.json({ error: "That document is too long to analyze here. Please try a shorter one, or only the pages you care about." }, { status: 413 });
+    }
+
+    const message = await client.messages.create({ ...prompt, max_tokens: 4096 });
 
     const textBlock = message.content.find((b) => b.type === "text");
     if (!textBlock || textBlock.type !== "text") {

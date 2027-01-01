@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { overLimit, readObject } from "@/lib/ai-limits";
 import { guideContext, guideLinks, type GuideLink } from "@/lib/guide/knowledge";
 import { BIRD_NAMES, FULL_NAMES } from "@/lib/guide/quips";
 
@@ -10,6 +11,8 @@ export const maxDuration = 30;
 const MAX_QUESTION_CHARS = 500;
 const MAX_HISTORY_TURNS = 6;
 const MAX_LINKS = 3;
+// The widget sends the whole conversation; parseHistory keeps the end of it.
+const MAX_BODY_CHARS = 200_000;
 
 // The guide is meant to run on Armaan's other sites too, so its own
 // subdomains may call this route from the browser.
@@ -104,7 +107,8 @@ function parseReply(text: string): { lines: GuideLine[]; links: string[]; go: st
 export async function POST(request: Request): Promise<Response> {
   const headers = corsHeaders(request);
   try {
-    const body = await request.json() as { question?: unknown; path?: unknown; history?: unknown };
+    const body = await readObject(request, MAX_BODY_CHARS, headers);
+    if (body instanceof Response) return body;
     const question = typeof body.question === "string" ? body.question.trim() : "";
     if (!question) return Response.json({ error: "question is required" }, { status: 400, headers });
     if (question.length > MAX_QUESTION_CHARS) {
@@ -112,6 +116,9 @@ export async function POST(request: Request): Promise<Response> {
     }
     const path = typeof body.path === "string" ? body.path.slice(0, 200) : "/";
     const history = parseHistory(body.history);
+
+    const refusal = await overLimit("guide", request, headers);
+    if (refusal) return refusal;
 
     const links = guideLinks();
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });

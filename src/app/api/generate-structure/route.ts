@@ -1,6 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { overLimit, readObject } from "@/lib/ai-limits";
 
 export const maxDuration = 30;
+
+const MAX_NAME_CHARS = 2000; // a name, or a pasted description
 
 const SYSTEM_PROMPT = `You are a procedural 3D room/space geometry engine for acoustic analysis software. Given a famous structure or building type, return a JSON object describing the INTERIOR of that structure as a hollow shell: walls, floor, ceiling, and major interior architectural features only.
 
@@ -85,9 +88,14 @@ function repairJSON(raw: string): string {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json() as { name: string };
+  const body = await readObject(request, MAX_NAME_CHARS * 4);
+  if (body instanceof Response) return body;
   const { name } = body;
-  if (!name?.trim()) return Response.json({ error: "No structure name provided" }, { status: 400 });
+  if (typeof name !== "string" || !name.trim()) return Response.json({ error: "No structure name provided" }, { status: 400 });
+  if (name.length > MAX_NAME_CHARS) return Response.json({ error: `Please keep the description under ${MAX_NAME_CHARS} characters.` }, { status: 400 });
+
+  const refusal = await overLimit("generate-structure", request);
+  if (refusal) return refusal;
 
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
