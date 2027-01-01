@@ -244,7 +244,7 @@ export default function WorldBackdrop() {
         <button
           type="button"
           onClick={() => { pausedRef.current = !paused; setPaused(!paused); }}
-          className="absolute bottom-3 left-3 z-20 bg-paper/85 px-2.5 py-1.5 font-mono text-[11px] text-ink transition-colors hover:bg-paper md:bottom-4 md:left-4"
+          className="upright:fixed absolute bottom-3 left-3 z-20 bg-paper/85 px-2.5 py-1.5 font-mono text-[11px] text-ink transition-colors hover:bg-paper md:bottom-4 md:left-4"
         >
           {paused ? "Resume motion" : "Pause motion"}
         </button>

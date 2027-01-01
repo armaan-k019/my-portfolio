@@ -49,11 +49,15 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
     <div
       data-stage
       // The same air the world fades into, so nothing jumps when it arrives.
-      className="relative flex-1 flex flex-col items-center justify-center px-4 pt-24 pb-6 md:pt-28 overflow-hidden bg-[linear-gradient(180deg,#DEEAE5,#F7FAF5_52%,#F8FBF5)]"
+      className="relative flex-1 flex flex-col items-center justify-center px-4 pt-24 pb-6 md:pt-28 overflow-hidden upright:overflow-clip upright:justify-start upright:p-0 bg-[linear-gradient(180deg,#DEEAE5,#F7FAF5_52%,#F8FBF5)]"
     >
+      {/* On a phone the world runs on behind Safari's toolbar, and this is the part
+          above it: the tiles are sized to leave the birds their ground, and stay
+          where they are when the toolbar goes. */}
+      <div className="contents upright:sticky upright:top-0 upright:z-10 upright:flex upright:min-h-svh upright:flex-col upright:items-center upright:justify-center-safe upright:pt-24 upright:pb-20">
       <div
         data-tiles
-        className="relative z-10 grid grid-cols-2 gap-3 md:gap-5 [--s:min(44vw,38vh)] md:[--s:min(34vw,36vh)]"
+        className="relative z-10 grid grid-cols-2 gap-3 md:gap-5 [--s:min(44vw,38vh)] upright:[--s:min(44vw,calc((100svh-15.75rem)/2))] md:[--s:min(34vw,36vh)]"
         onPointerLeave={() => setActive(null)}
       >
         {tiles.map((t, i) => (
@@ -137,6 +141,7 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
           {caption ? caption.blurb : <span className="eyebrow !text-ink">Choose a site</span>}
         </span>
       </p>
+      </div>
       {/* Behind the tiles, but after them in the tab order. */}
       <WorldBackdrop />
     </div>
