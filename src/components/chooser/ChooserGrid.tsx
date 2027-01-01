@@ -54,10 +54,10 @@ export default function ChooserGrid({ tiles }: { tiles: Tile[] }) {
       {/* On a phone the world runs on behind Safari's toolbar, and this is the part
           above it: the tiles are sized to leave the birds their ground, and stay
           where they are when the toolbar goes. */}
-      <div className="contents upright:sticky upright:top-0 upright:z-10 upright:flex upright:h-svh upright:flex-col upright:items-center upright:justify-center upright:pt-24 upright:pb-20">
+      <div className="contents upright:sticky upright:top-0 upright:z-10 upright:flex upright:min-h-svh upright:flex-col upright:items-center upright:justify-center-safe upright:pt-24 upright:pb-20">
       <div
         data-tiles
-        className="relative z-10 grid grid-cols-2 gap-3 md:gap-5 [--s:min(44vw,38vh)] upright:[--s:min(44vw,calc((100svh-252px)/2))] md:[--s:min(34vw,36vh)]"
+        className="relative z-10 grid grid-cols-2 gap-3 md:gap-5 [--s:min(44vw,38vh)] upright:[--s:min(44vw,calc((100svh-15.75rem)/2))] md:[--s:min(34vw,36vh)]"
         onPointerLeave={() => setActive(null)}
       >
         {tiles.map((t, i) => (
