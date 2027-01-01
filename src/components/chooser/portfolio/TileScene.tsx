@@ -53,7 +53,8 @@ export default function TileScene({ load, still }: { load: () => Promise<SceneMo
       look.y = ((e.clientY - r.top) / r.height) * 2 - 1;
     };
     const onLeave = () => { look.x = look.y = 0; };
-    const onLost = (e: Event) => { e.preventDefault(); cancelAnimationFrame(raf); setFailed(true); };
+    // The picture takes over for good, so the scene goes.
+    const onLost = () => { cancelAnimationFrame(raf); scene?.dispose(); scene = null; setFailed(true); };
     const seen = new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); });
     const sized = new ResizeObserver(() => { scene?.resize(); draw(0); });
 
