@@ -3,6 +3,7 @@ import { sites } from "../../content/sites";
 import ChooserGrid, { type Tile } from "@/components/chooser/ChooserGrid";
 import SectionCut from "@/components/section-cut/SectionCut";
 import PopUpBook from "@/components/chooser/popup/PopUpBook";
+import PreviewChooser from "@/components/chooser/portfolio/PreviewChooser";
 import LabField from "@/components/chooser/LabField";
 import SkillsGraph, { type SkillsGraphData } from "@/components/chooser/SkillsGraph";
 import { labFieldData } from "@/lib/corvid";
@@ -61,7 +62,8 @@ export default async function Chooser() {
         <SignatureMark bold size="h-14 w-[118px] md:h-[68px] md:w-[142px]" className="bg-darkblue transition-colors duration-700 in-data-night:bg-[#EFF4EF]" />
         <span className="font-display text-[17px] font-semibold text-darkblue tracking-tight transition-colors duration-700 in-data-night:text-[#EFF4EF]">Armaan Kazi</span>
       </header>
-      <ChooserGrid tiles={tiles} />
+      {/* Previews can switch between takes on the Portfolio tile; the live site cannot. */}
+      {process.env.VERCEL_ENV === "production" ? <ChooserGrid tiles={tiles} /> : <PreviewChooser tiles={tiles} />}
     </div>
   );
 }
