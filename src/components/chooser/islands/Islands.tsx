@@ -1,23 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Scene } from "./scene";
 
-// Runs a three.js scene behind a tile: loads it after the page is up, draws only
-// while the tile is on screen, and passes on where the pointer is. Reduced motion
-// gets one settled frame, and no WebGL gets a picture of that same frame.
-export interface Scene {
-  // t is seconds since the scene began; look is the pointer, -1 to 1 across the
-  // tile; over is whether this tile is the one pointed at or focused.
-  frame(t: number, dt: number, look: { x: number; y: number }, over: boolean): void;
-  resize(): void;
-  dispose(): void;
-}
-export interface SceneModule {
-  STILL: number; // a moment, in seconds, that stands for the whole as a still
-  mount(el: HTMLCanvasElement): Scene | null | Promise<Scene | null>;
-}
-
-export default function TileScene({ load, still }: { load: () => Promise<SceneModule>; still: string }) {
+// The Portfolio tile's backdrop: floating islands from the sketchbook (scene.ts).
+// three.js loads after the page is up, and draws only while the tile is on screen.
+// Reduced motion gets one settled frame, and no WebGL gets a picture of it.
+export default function Islands() {
   const ref = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -59,11 +48,10 @@ export default function TileScene({ load, still }: { load: () => Promise<SceneMo
     const sized = new ResizeObserver(() => { scene?.resize(); draw(0); });
 
     (async () => {
-      const mod = await load();
+      const mod = await import("./scene");
       if (dead) return;
       end = mod.STILL;
-      const made = await mod.mount(el);
-      if (dead) return made?.dispose();
+      const made = mod.mount(el);
       if (!made) return setFailed(true);
       scene = made;
       scene.resize();
@@ -86,10 +74,10 @@ export default function TileScene({ load, still }: { load: () => Promise<SceneMo
       reduce.removeEventListener("change", run);
       scene?.dispose();
     };
-  }, [load]);
+  }, []);
 
   return failed
     // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={still} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+    ? <img src="/landing/portfolio.webp" alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
     : <canvas ref={ref} aria-hidden className="absolute inset-0 h-full w-full" />;
 }

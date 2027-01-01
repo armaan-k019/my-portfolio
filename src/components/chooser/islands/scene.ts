@@ -3,10 +3,17 @@
 // The sketches give the outlines; the depth behind them is made up. Everything is
 // dabs of color, like the hall behind the tiles, and nothing is downloaded.
 import * as THREE from "three";
-import type { Scene } from "./TileScene";
+
+export interface Scene {
+  // t is seconds since the scene began; look is the pointer, -1 to 1 across the
+  // tile; over is whether the tile is pointed at or focused.
+  frame(t: number, dt: number, look: { x: number; y: number }, over: boolean): void;
+  resize(): void;
+  dispose(): void;
+}
+export const STILL = 13; // a moment, in seconds, that stands for the whole as a still
 
 type V = [number, number, number];
-export const STILL = 13;
 
 const SUN: V = norm([0.62, 0.66, 0.5]);
 const PX = 1 / 330; // one pixel of the traced elevation
