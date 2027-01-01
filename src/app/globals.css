@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A phone held upright, as the guide birds decide it. */
+@custom-variant upright (@media (max-width: 640px) and (orientation: portrait));
+
 @theme inline {
   /* ── Palette (architectural: paper, ink, deep green, tan) ───────────────── */
   --color-cream: #F4F6F2;

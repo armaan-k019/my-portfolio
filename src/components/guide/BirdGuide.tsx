@@ -424,8 +424,9 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
         }
       } else {
         setQuip(null);
-        // Far enough down that nothing of them, antenna included, is left.
-        put("", "", away ? size * 1.5 : size + 8 - PEEK_PX);
+        // The intro keeps them a place to stand. Elsewhere they peek, and go far
+        // enough down that nothing of them, antenna included, is left.
+        put("", "", pathname === "/" ? 0 : away ? size * 1.5 : size + 8 - PEEK_PX);
       }
     };
     const queue = () => { raf ||= requestAnimationFrame(place); };
