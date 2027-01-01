@@ -1,5 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import YahooFinance from "yahoo-finance2";
+import { MAX_UPLOAD_CHARS, overLimit, readObject } from "@/lib/ai-limits";
+
+const MAX_HOLDINGS = 50;
+const MAX_TICKER_CHARS = 15;
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
 
 const client = new Anthropic();
 const yf = new YahooFinance();
@@ -140,10 +145,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const body = await readObject(request, MAX_UPLOAD_CHARS);
+    if (body instanceof Response) return body;
 
     // Screenshot extraction mode
-    if (body.base64) {
+    if (typeof body.base64 === "string" && body.base64) {
+      const mediaType = IMAGE_TYPES.find((t) => t === (body.mediaType || "image/png"));
+      if (!mediaType) return Response.json({ error: "Please upload a PNG, JPEG, WebP, or GIF." }, { status: 400 });
+
+      const refusal = await overLimit("yield", request);
+      if (refusal) return refusal;
+
       const message = await client.messages.create({
         model: "claude-sonnet-4-6",
         max_tokens: 1024,
@@ -152,7 +164,7 @@ export async function POST(request: Request) {
           role: "user",
           content: [{
             type: "image",
-            source: { type: "base64", media_type: body.mediaType || "image/png", data: body.base64 },
+            source: { type: "base64", media_type: mediaType, data: body.base64 },
           }],
         }],
       });
@@ -166,13 +178,22 @@ export async function POST(request: Request) {
     }
 
     // Portfolio analysis mode
-    const holdings = body.holdings as Holding[];
-    if (!holdings || holdings.length === 0) {
+    if (!Array.isArray(body.holdings) || body.holdings.length === 0) {
       return Response.json({ error: "No holdings provided." }, { status: 400 });
     }
+    if (body.holdings.length > MAX_HOLDINGS) {
+      return Response.json({ error: `Please analyze up to ${MAX_HOLDINGS} holdings at a time.` }, { status: 400 });
+    }
+    const holdings = body.holdings as Holding[];
+    if (!holdings.every((h) => typeof h?.ticker === "string" && Number.isFinite(h.shares))) {
+      return Response.json({ error: "Each holding needs a ticker and a number of shares." }, { status: 400 });
+    }
+
+    const refusal = await overLimit("yield", request);
+    if (refusal) return refusal;
 
     const tickerData = await Promise.all(
-      holdings.map((h) => fetchTickerData(h.ticker, h.shares))
+      holdings.map((h) => fetchTickerData(h.ticker.slice(0, MAX_TICKER_CHARS), h.shares))
     );
 
     const valid = tickerData.filter((t) => !t.error);

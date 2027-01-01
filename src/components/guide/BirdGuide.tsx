@@ -282,6 +282,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
       setPending(true);
       window.clearTimeout(settleTimerRef.current);
       setBirdState("thinking");
+      let failure = "Our antennas lost the signal, so we could not get an answer.";
       try {
         const res = await fetch(endpoint, {
           method: "POST",
@@ -290,6 +291,7 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
         });
         const data = (await res.json()) as { lines?: Line[]; answer?: string; links?: GuideLink[]; go?: string | null; error?: string };
         const lines = data.lines?.length ? data.lines : typeof data.answer === "string" ? [{ who: "thought" as const, text: data.answer }] : null;
+        if (res.status === 429) failure = "We have answered all the questions we can for today. We start over at midnight UTC.";
         if (!res.ok || !lines) throw new Error(data.error ?? `HTTP ${res.status}`);
         // History carries the exchange as one block with speaker names.
         const text = lines.map((l) => `${BIRD_NAMES[l.who]}: ${l.text}`).join("\n");
@@ -306,8 +308,8 @@ export default function BirdGuide({ endpoint = "/api/guide" }: { endpoint?: stri
           ...m,
           {
             role: "assistant",
-            text: "Our antennas lost the signal, so we could not get an answer. You can always email Armaan directly.",
-            lines: [{ who: "thought", text: "Our antennas lost the signal, so we could not get an answer. You can always email Armaan directly." }],
+            text: `${failure} You can always email Armaan directly.`,
+            lines: [{ who: "thought", text: `${failure} You can always email Armaan directly.` }],
             links: [{ href: "mailto:archarmaan@gmail.com", label: "Email Armaan" }],
             failed: true,
           },

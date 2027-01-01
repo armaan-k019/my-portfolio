@@ -1,7 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { overLimit, readObject } from '@/lib/ai-limits';
 import type { ShapeArchetype, ShapeParams } from '@/types';
 
 export const maxDuration = 30;
+
+const MAX_DESCRIPTION_CHARS = 2000;
 
 const client = new Anthropic();
 
@@ -45,12 +48,19 @@ function validateShapeParams(raw: unknown): ShapeParams {
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    const body = await request.json() as { description?: unknown };
+    const body = await readObject(request, MAX_DESCRIPTION_CHARS * 4);
+    if (body instanceof Response) return body;
     const description = body.description;
 
     if (typeof description !== 'string' || description.trim().length === 0) {
       return Response.json({ error: 'description must be a non-empty string' }, { status: 400 });
     }
+    if (description.length > MAX_DESCRIPTION_CHARS) {
+      return Response.json({ error: `Please keep the description under ${MAX_DESCRIPTION_CHARS} characters.` }, { status: 400 });
+    }
+
+    const refusal = await overLimit('parse-shape', request);
+    if (refusal) return refusal;
 
     const message = await client.messages.create({
       model: 'claude-sonnet-4-6',
