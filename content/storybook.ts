@@ -38,7 +38,7 @@ export interface StorybookConfig {
 
 export const storybook: StorybookConfig = {
   page: { width: 8.5, height: 11 },
-  cover: { title: "Armaan Kazi", subtitle: "Architecture Portfolio", logo: "/logos/signature.png" },
+  cover: { title: "Armaan Kazi", subtitle: "Architecture Portfolio", logo: "/logos/signature.svg" },
   entries: [
     { kind: "text", eyebrow: "Portfolio", title: "Architecture", body: "Selected work. This book is being assembled, and the pages that follow are placeholders for drawings, models, and photographs still to come." },
     { kind: "contents" },
