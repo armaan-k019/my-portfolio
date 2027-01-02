@@ -43,7 +43,7 @@ export default function PreviewChooser({ tiles }: { tiles: Tile[] }) {
   return (
     <>
       <ChooserGrid key={pick === "all" ? "all" : "site"} tiles={shown} />
-      <div role="group" aria-label="Portfolio tile, preview only" className="fixed inset-x-0 bottom-14 z-40 mx-auto flex w-max border border-ink/20 bg-paper font-mono text-[11px] text-ink sm:bottom-auto sm:left-auto sm:right-2 sm:top-2 sm:mx-0 sm:flex-col md:right-4 md:top-4 md:flex-row">
+      <div role="group" aria-label="Portfolio tile, preview only" className="fixed inset-x-0 bottom-24 z-40 mx-auto flex w-max border border-ink/20 bg-paper font-mono text-[11px] text-ink sm:bottom-auto sm:left-auto sm:right-2 sm:top-2 sm:mx-0 sm:flex-col md:right-4 md:top-4 md:flex-row">
         {CHOICES.map((c) => (
           <button
             key={c.id}
