@@ -6,7 +6,7 @@ import type { Scene } from "./scene";
 // The Portfolio tile's backdrop: floating islands from the sketchbook (scene.ts).
 // three.js loads after the page is up, and draws only while the tile is on screen.
 // Reduced motion gets one settled frame, and no WebGL gets a picture of it.
-export default function Islands() {
+export default function Islands({ building = "house" }: { building?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -51,7 +51,7 @@ export default function Islands() {
       const mod = await import("./scene");
       if (dead) return;
       end = mod.STILL;
-      const made = mod.mount(el);
+      const made = mod.mount(el, building);
       if (!made) return setFailed(true);
       scene = made;
       scene.resize();
@@ -74,10 +74,10 @@ export default function Islands() {
       reduce.removeEventListener("change", run);
       scene?.dispose();
     };
-  }, []);
+  }, [building]);
 
   return failed
     // eslint-disable-next-line @next/next/no-img-element
-    ? <img src="/landing/portfolio.webp" alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+    ? <img src={`/landing/portfolio${building === "house" ? "" : `-${building}`}.webp`} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
     : <canvas ref={ref} aria-hidden className="absolute inset-0 h-full w-full" />;
 }

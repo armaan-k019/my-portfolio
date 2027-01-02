@@ -3,6 +3,13 @@
 // The sketches give the outlines; the depth behind them is made up. Everything is
 // dabs of color, like the hall behind the tiles, and nothing is downloaded.
 import * as THREE from "three";
+import { clamp, mix, norm, smooth, type Building, type Tree, type V } from "./buildings/kit";
+import { dome } from "./buildings/dome";
+import { earth } from "./buildings/earth";
+import { shell } from "./buildings/shell";
+
+// null is the stacked house, drawn below.
+export const BUILDINGS: Record<string, Building | null> = { house: null, dome, earth, shell };
 
 export interface Scene {
   // t is seconds since the scene began; look is the pointer, -1 to 1 across the
@@ -13,15 +20,10 @@ export interface Scene {
 }
 export const STILL = 13; // a moment, in seconds, that stands for the whole as a still
 
-type V = [number, number, number];
-
 const SUN: V = norm([0.62, 0.66, 0.5]);
+const ACROSS: V = norm([SUN[2], 0, -SUN[0]]);
+const UP: V = [SUN[1] * ACROSS[2], SUN[2] * ACROSS[0] - SUN[0] * ACROSS[2], -SUN[1] * ACROSS[0]];
 const PX = 1 / 330; // one pixel of the traced elevation
-
-function norm([x, y, z]: V): V { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }
-const mix = (a: V, b: V, k: number): V => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
-const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // The house, traced from the elevation on page 32 (left, right, bottom, top),
 // with a back and front of its own. Lifted clear of zero at the left edge.
@@ -71,7 +73,6 @@ function side(i: Island, a: number, v: number): V {
 }
 const ground = (i: Island, x: number, z: number) => 0.016 * Math.sin(x * 7 + i.seed) + 0.012 * Math.sin(z * 11 + i.seed * 2);
 
-type Tree = { at: V; h: number; r: number; on: number };
 const TREES: Tree[] = [
   // On the big island, where page 32 scribbles them: before the walls and behind.
   { at: [-0.42, 0, 0.16], h: 0.4, r: 0.062, on: 0 }, { at: [-0.25, 0, 0.13], h: 0.33, r: 0.05, on: 0 }, { at: [-0.08, 0, 0.09], h: 0.36, r: 0.05, on: 0 },
@@ -102,7 +103,8 @@ function shaded(p: V, on: number): boolean {
 
 interface Cloud { pos: number[]; col: number[]; grain: number[]; dab: number[]; part: number[] }
 
-function build(density: number): Cloud {
+function build(density: number, building: Building | null): Cloud {
+  const trees = building ? [...building.trees, ...TREES.filter((t) => t.on !== 0)] : TREES;
   let s = 20270101;
   const rnd = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const out: Cloud = { pos: [], col: [], grain: [], dab: [], part: [] };
@@ -110,12 +112,22 @@ function build(density: number): Cloud {
 
   // One dab. `on` is the island it belongs to (or a pair and how far between them),
   // `grain` the way it is brushed, `thin` how narrow it is.
-  const put = (p: V, n: V, c: V, on: number | [number, number, number], size: number, grain: V, thin: number, light?: number) => {
+  type Dab = [p: V, n: V, c: V, on: number | [number, number, number], size: number, grain: V, thin: number, light?: number];
+  const waiting: Dab[] = [], cast = new Map<number, number>();
+  // The stacked house is lit as it is drawn. The others wait until everything is
+  // down, so that whatever stands nearest the sun can shade what is behind it.
+  const put = (...dab: Dab) => { if (building) waiting.push(dab); else paint(dab); };
+  const paint = ([p, n, c, on, size, grain, thin, light]: Dab) => {
     const [a, b, k] = typeof on === "number" ? [on, on, 0] : on;
     const A = ISLANDS[a].at;
     const at = (typeof on === "number" ? [p[0] + A[0], p[1] + A[1], p[2] + A[2]] : p) as V;
     const face = Math.max(0, n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]);
-    const lit = light ?? (face > 0 && !(typeof on === "number" && shaded([p[0] + n[0] * 0.006, p[1] + n[1] * 0.006, p[2] + n[2] * 0.006], on)) ? face : 0);
+    const off: V = [p[0] + n[0] * 0.006, p[1] + n[1] * 0.006, p[2] + n[2] * 0.006];
+    let lit = light ?? face;
+    if (typeof on === "number" && lit > 0) {
+      if (building) lit *= (cast.get(cell(off, on)) ?? -9) > depth(off) + 0.035 ? 0.1 : 1;
+      else if (light === undefined && shaded(off, on)) lit = 0;
+    }
     const sky = 0.5 + 0.5 * n[1];
     const j = 0.9 + rnd() * 0.2;
     // Warm sun, cool shade.
@@ -126,6 +138,10 @@ function build(density: number): Cloud {
     out.dab.push(size * swell * (0.75 + rnd() * 0.5), thin, rnd());
     out.part.push(a, b, k);
   };
+  // The view from the sun: how near to it the nearest dab is, cell by cell.
+  const depth = (p: V) => p[0] * SUN[0] + p[1] * SUN[1] + p[2] * SUN[2];
+  const cell = (p: V, on: number, dx = 0, dy = 0) =>
+    (Math.floor((p[0] * ACROSS[0] + p[2] * ACROSS[2]) / 0.018 + dx) + 500) * 4000 + (Math.floor((p[0] * UP[0] + p[1] * UP[1] + p[2] * UP[2]) / 0.018 + dy) + 500) * 4 + on;
 
   const grass: V = [0.56, 0.63, 0.34], moss: V = [0.34, 0.45, 0.25], straw: V = [0.82, 0.77, 0.52];
   const stone: V = [0.96, 0.92, 0.82], earth: V = [0.62, 0.47, 0.32], cleft: V = [0.5, 0.49, 0.46];
@@ -161,7 +177,8 @@ function build(density: number): Cloud {
 
   // The house. Boards run upright, with a dark joint between them, as on page 32.
   const wood: V = [0.86, 0.62, 0.41], pale: V = [0.94, 0.77, 0.56], joint: V = [0.36, 0.23, 0.15], roof: V = [0.9, 0.86, 0.76];
-  HOUSE.forEach((b, which) => {
+  if (building) building.draw((p, n, c, size, grain, thin, light) => put(p, n, c, 0, size, grain, thin, light), rnd, density);
+  else HOUSE.forEach((b, which) => {
     const d = [0, 1, 2].map((k) => b.hi[k] - b.lo[k]) as V;
     const faces: [number, number][] = [[2, 1], [2, 0], [0, 1], [0, 0], [1, 1], [1, 0]];
     for (const [axis, far] of faces) {
@@ -188,11 +205,11 @@ function build(density: number): Cloud {
   });
   // Tall slots of glass, set between the boards.
   const glass: V = [0.16, 0.25, 0.3];
-  for (const [x, y, h, z] of [[300, 30, 84, 40], [318, 30, 84, 40], [336, 30, 84, 40], [300, 162, 50, 66], [392, 162, 50, 66], [410, 162, 50, 66], [98, 158, 60, 62], [116, 158, 60, 62], [222, 258, 50, 26], [240, 258, 50, 26], [212, 0, 84, 8], [224, 0, 84, 8]] as const)
+  if (!building) for (const [x, y, h, z] of [[300, 30, 84, 40], [318, 30, 84, 40], [336, 30, 84, 40], [300, 162, 50, 66], [392, 162, 50, 66], [410, 162, 50, 66], [98, 158, 60, 62], [116, 158, 60, 62], [222, 258, 50, 26], [240, 258, 50, 26], [212, 0, 84, 8], [224, 0, 84, 8]] as const)
     for (let k = 0; k < h * 1.5 * density; k++)
       put([(x + rnd() * 11 - 256) * PX + HOUSE_AT[0], (y + rnd() * h) * PX, z * PX + HOUSE_AT[2] + 0.004], [0, 0, 1], rnd() < 0.2 ? [0.62, 0.78, 0.85] : glass, 0, 0.022, [0, 1, 0], 0.45, 0.35);
 
-  for (const t of TREES) {
+  for (const t of trees) {
     for (let k = 0, m = 3000 * t.h * Math.sqrt(t.r / 0.06) * density; k < m; k++) {
       const a = rnd() * 6.2832, v = rnd(), w = Math.pow(Math.sin(Math.PI * Math.pow(v, 0.72)), 0.62) * (0.8 + 0.3 * rnd() + 0.16 * Math.sin(v * 17 + a * 2 + t.h * 40));
       const n = norm([Math.cos(a), 0.35 + 0.5 * v, Math.sin(a)]);
@@ -219,6 +236,11 @@ function build(density: number): Cloud {
     for (const edge of [-1, 1]) for (let k = 0; k < 9 * density; k++)
       put([p[0] + across[0] * edge * 0.048, p[1] + rnd() * 0.105, p[2] + across[2] * edge * 0.048], [0, 0, 1], rope, [1, 0, u], 0.015, [0, 1, 0], 0.3, 0.35);
   }
+  for (const [p, , , on] of waiting) if (typeof on === "number") for (const dx of [-0.5, 0.5]) for (const dy of [-0.5, 0.5]) {
+    const at = cell(p, on, dx, dy), d = depth(p);
+    if (d > (cast.get(at) ?? -9)) cast.set(at, d);
+  }
+  waiting.forEach(paint);
   return out;
 }
 
@@ -288,7 +310,7 @@ const FRAG = /* glsl */ `
     gl_FragColor = vec4(vColor, 1.0);
   }`;
 
-export function mount(el: HTMLCanvasElement): Scene | null {
+export function mount(el: HTMLCanvasElement, name: string): Scene | null {
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: el, alpha: true, antialias: false });
@@ -303,7 +325,7 @@ export function mount(el: HTMLCanvasElement): Scene | null {
       g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(a), 3));
     return g;
   };
-  const geo = geometry(build(small ? 0.55 : 1)), figure = geometry(person());
+  const geo = geometry(build(small ? 0.55 : 1, BUILDINGS[name] ?? null)), figure = geometry(person());
   const drift = ISLANDS.map(() => new THREE.Vector3());
   const u = { uPx: { value: 1 }, uSettle: { value: 0 }, uRing: { value: 0 }, uLoose: { value: 0 }, uDrift: { value: drift } };
   const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u });
