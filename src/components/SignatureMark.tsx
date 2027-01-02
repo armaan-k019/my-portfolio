@@ -1,4 +1,4 @@
-// Armaan's signature, scanned from the sketchbook. Drawn as a CSS mask so it
+// Armaan's signature, traced from the scan in the sketchbook. Drawn as a CSS mask so it
 // takes whatever background color the caller passes (e.g. bg-darkblue).
 // `bold` uses a copy with slightly thickened strokes, for large or dark placements.
 export default function SignatureMark({
@@ -10,7 +10,7 @@ export default function SignatureMark({
   size?: string;
   bold?: boolean;
 }) {
-  const src = bold ? "url(/logos/signature-bold.png)" : "url(/logos/signature.png)";
+  const src = bold ? "url(/logos/signature-bold.svg)" : "url(/logos/signature.svg)";
   return (
     <span
       aria-hidden
